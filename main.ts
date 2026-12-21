@@ -1,17 +1,19 @@
 /* ============================================================================
- * AURORA RESCUE (极光夜航) — Entry Packager & Dossier Builder
+ * AURORA RESCUE (极光夜航) — Entry Packager & Dossier Builder (v2.0.0)
  * Competition: best-flight-game-20261220-1200 (frostulent/aurora-rescue)
  *
  * Original 3D Arctic Night Search-and-Rescue Flight Game Systems:
- *   - 4 escalating polar fjord sorties with leg-select practice & campaign flow
- *   - 16 named stranded-survivor beacons (flare pillars, drop rings, supply chutes)
- *   - 3 escalating aurora storms (solar wind gusts, whiteout squalls, geomagnetic)
+ *   - 6 escalating polar fjord sorties with leg-select practice & campaign flow
+ *   - 24 named stranded-survivor beacons (flare pillars, drop rings, supply chutes)
+ *   - 4 escalating aurora storms (solar wind, whiteout, geomagnetic, aurora crown)
+ *   - 5 active rescue systems: Rescue Hoist (H), Sonar Ping (F), Illumination
+ *     Flares (G), live Aurora Forecast gust modulation & Icebreaker Rendezvous
  *   - 6-DOF rescue seaplane physics: fuel burn, wing icing, thermal boost, ice runways
  *   - Ghost rival seaplane across 3 pace tiers with live split delta telemetry
- *   - 9 hangar refits (7/8/9 between sorties), 12 unlockable feats, 3 liveries
+ *   - 12 hangar refits (7/8/9 between sorties), 18 unlockable feats, 3 liveries
  *   - Dual chase + frosted IFR cockpit HUD, GLSL aurora shaders, WebAudio synth
  * ========================================================================== */
-console.log('[Aurora Rescue v1.0.0] Packaging 4 sorties, 16 beacons, 12 feats, 9 refits, 3 storms...');
+console.log('[Aurora Rescue v2.0.0] Packaging 6 sorties, 24 beacons, 18 feats, 12 refits, 4 aurora storms, hoist/sonar/flares/forecast/icebreaker...');
 
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
