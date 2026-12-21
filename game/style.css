@@ -21,6 +21,9 @@ html, body {
   height: 100%;
   display: block;
 }
+#scene.flir-active {
+  filter: contrast(1.24) saturate(1.28) hue-rotate(-14deg) brightness(1.06);
+}
 #hud { pointer-events: none; z-index: 2; }
 
 .ui-layer {
@@ -46,13 +49,13 @@ html, body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
 }
 .title-header {
   background: linear-gradient(100deg, rgba(5, 14, 32, 0.86) 0%, rgba(7, 22, 44, 0.68) 65%, rgba(5, 14, 32, 0.80) 100%);
   border: 1px solid rgba(72, 240, 200, 0.36);
   border-radius: 12px;
-  padding: 14px 20px 12px;
+  padding: 11px 18px 10px;
   backdrop-filter: blur(8px);
 }
 .brand-row {
@@ -114,12 +117,12 @@ html, body {
   background: rgba(5, 14, 30, 0.78);
   border: 1px solid rgba(90, 206, 240, 0.34);
   border-radius: 12px;
-  padding: 14px 16px;
+  padding: 11px 14px;
   backdrop-filter: blur(8px);
 }
 .config-card {
-  width: 585px;
-  max-width: 50%;
+  width: 595px;
+  max-width: 51%;
 }
 .sec-label {
   font-family: ui-monospace, Menlo, Consolas, monospace;
@@ -214,18 +217,18 @@ html, body {
 }
 .records-row b { color: #eefaff; }
 
-/* ---- 6 SORTIE CARDS ROW ---- */
+/* ---- 8 SORTIE CARDS (2 ROWS OF 4 COMPACT CARDS) ---- */
 .sortie-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px 8px;
 }
 .sortie-card {
   text-align: left;
   background: rgba(6, 16, 34, 0.86);
   border: 1px solid rgba(86, 206, 232, 0.34);
-  border-radius: 9px;
-  padding: 9px 10px;
+  border-radius: 8px;
+  padding: 7px 10px 6px;
   color: #e8f7ff;
   cursor: pointer;
   backdrop-filter: blur(8px);
@@ -240,6 +243,7 @@ html, body {
 .sortie-card.storm-tier-2 { border-top: 3px solid #ffa940; }
 .sortie-card.storm-tier-3 { border-top: 3px solid #d46cff; }
 .sortie-card.storm-tier-4 { border-top: 3px solid #ff5cb8; }
+.sortie-card.storm-tier-5 { border-top: 3px solid #ff9cf0; box-shadow: inset 0 1px 0 rgba(255, 224, 250, 0.35); }
 
 .sc-top {
   display: flex;
@@ -252,23 +256,23 @@ html, body {
 .sc-code { color: #7ed8f8; }
 .sc-badge { color: #ffd480; }
 .sc-name {
-  margin-top: 4px;
-  font-size: 13px;
+  margin-top: 2px;
+  font-size: 12.5px;
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.18;
   color: #ffffff;
 }
 .sc-meta {
-  margin-top: 3px;
-  font-size: 10.5px;
+  margin-top: 2px;
+  font-size: 10px;
   color: #9cc4df;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .sc-foot {
-  margin-top: 7px;
-  padding-top: 6px;
+  margin-top: 5px;
+  padding-top: 4px;
   border-top: 1px solid rgba(100, 178, 224, 0.2);
   display: flex;
   justify-content: space-between;
