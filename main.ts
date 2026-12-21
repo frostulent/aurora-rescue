@@ -1,19 +1,20 @@
 /* ============================================================================
- * AURORA RESCUE (极光夜航) — Entry Packager & Dossier Builder (v2.0.0)
+ * AURORA RESCUE (极光夜航) — Entry Packager & Dossier Builder (v3.0.0)
  * Competition: best-flight-game-20261220-1200 (frostulent/aurora-rescue)
  *
  * Original 3D Arctic Night Search-and-Rescue Flight Game Systems:
- *   - 6 escalating polar fjord sorties with leg-select practice & campaign flow
- *   - 24 named stranded-survivor beacons (flare pillars, drop rings, supply chutes)
- *   - 4 escalating aurora storms (solar wind, whiteout, geomagnetic, aurora crown)
- *   - 5 active rescue systems: Rescue Hoist (H), Sonar Ping (F), Illumination
- *     Flares (G), live Aurora Forecast gust modulation & Icebreaker Rendezvous
+ *   - 8 escalating polar fjord sorties with leg-select practice & campaign flow
+ *   - 32 named stranded-survivor beacons (flare pillars, drop rings, supply chutes)
+ *   - 5 escalating aurora storms (solar wind, whiteout, geomagnetic, crown, polar vortex)
+ *   - 8 active rescue systems: Rescue Hoist (H), Sonar Ping (F), Illumination
+ *     Flares (G), live Aurora Forecast, Icebreaker Rendezvous, FLIR Thermal
+ *     Camera (V), Medevac Triage & Cabin Stabilization, and Supply Cache Drop (B)
  *   - 6-DOF rescue seaplane physics: fuel burn, wing icing, thermal boost, ice runways
  *   - Ghost rival seaplane across 3 pace tiers with live split delta telemetry
- *   - 12 hangar refits (7/8/9 between sorties), 18 unlockable feats, 3 liveries
+ *   - 16 hangar refits (7/8/9 between sorties), 24 unlockable feats, 3 liveries
  *   - Dual chase + frosted IFR cockpit HUD, GLSL aurora shaders, WebAudio synth
  * ========================================================================== */
-console.log('[Aurora Rescue v2.0.0] Packaging 6 sorties, 24 beacons, 18 feats, 12 refits, 4 aurora storms, hoist/sonar/flares/forecast/icebreaker...');
+console.log('[Aurora Rescue v3.0.0] Packaging 8 sorties, 32 beacons, 24 feats, 16 refits, 5 aurora storms, hoist/sonar/flares/forecast/icebreaker/FLIR/triage/cache...');
 
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
