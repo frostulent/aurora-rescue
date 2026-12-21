@@ -31,7 +31,7 @@ html, body {
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  padding: 20px 26px;
+  padding: 14px 22px;
 }
 .ui-layer > * { pointer-events: auto; }
 
@@ -118,8 +118,8 @@ html, body {
   backdrop-filter: blur(8px);
 }
 .config-card {
-  width: 560px;
-  max-width: 52%;
+  width: 585px;
+  max-width: 50%;
 }
 .sec-label {
   font-family: ui-monospace, Menlo, Consolas, monospace;
@@ -190,31 +190,42 @@ html, body {
   border-color: rgba(255, 168, 72, 0.45);
   color: #ffd38a;
 }
+.forecast-line {
+  margin-top: 8px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(10, 22, 44, 0.84);
+  border: 1px solid rgba(94, 242, 212, 0.35);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
 .records-row {
-  margin-top: 10px;
-  padding-top: 8px;
+  margin-top: 8px;
+  padding-top: 7px;
   border-top: 1px solid rgba(94, 176, 220, 0.2);
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 10px 14px;
   font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-size: 10.5px;
+  font-size: 10px;
   color: #9ac2de;
 }
 .records-row b { color: #eefaff; }
 
-/* ---- 4 SORTIE CARDS ROW ---- */
+/* ---- 6 SORTIE CARDS ROW ---- */
 .sortie-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
 }
 .sortie-card {
   text-align: left;
-  background: rgba(6, 16, 34, 0.84);
+  background: rgba(6, 16, 34, 0.86);
   border: 1px solid rgba(86, 206, 232, 0.34);
-  border-radius: 10px;
-  padding: 12px 14px;
+  border-radius: 9px;
+  padding: 9px 10px;
   color: #e8f7ff;
   cursor: pointer;
   backdrop-filter: blur(8px);
@@ -224,40 +235,45 @@ html, body {
   transform: translateY(-2px);
   border-color: #46ffbe;
 }
+.sortie-card.storm-tier-0 { border-top: 3px solid #35f5aa; }
 .sortie-card.storm-tier-1 { border-top: 3px solid #4ed8ff; }
 .sortie-card.storm-tier-2 { border-top: 3px solid #ffa940; }
 .sortie-card.storm-tier-3 { border-top: 3px solid #d46cff; }
-.sortie-card.storm-tier-0 { border-top: 3px solid #35f5aa; }
+.sortie-card.storm-tier-4 { border-top: 3px solid #ff5cb8; }
 
 .sc-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
   font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
 }
 .sc-code { color: #7ed8f8; }
 .sc-badge { color: #ffd480; }
 .sc-name {
-  margin-top: 5px;
-  font-size: 15px;
+  margin-top: 4px;
+  font-size: 13px;
   font-weight: 800;
+  line-height: 1.2;
   color: #ffffff;
 }
 .sc-meta {
-  margin-top: 2px;
-  font-size: 11.5px;
+  margin-top: 3px;
+  font-size: 10.5px;
   color: #9cc4df;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sc-foot {
-  margin-top: 9px;
-  padding-top: 7px;
+  margin-top: 7px;
+  padding-top: 6px;
   border-top: 1px solid rgba(100, 178, 224, 0.2);
   display: flex;
   justify-content: space-between;
   font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-size: 10.5px;
+  font-size: 9.5px;
   color: #b4d8ef;
 }
 .sc-go { color: #46ffbe; font-weight: 800; }
@@ -446,7 +462,14 @@ html, body {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
+}
+.vic-ops-strip {
+  gap: 10px 14px;
+  padding: 6px 10px;
+  font-size: 10.5px;
+  margin-bottom: 10px;
+  justify-content: space-between;
 }
 .kpi {
   background: rgba(12, 28, 56, 0.78);
