@@ -79,7 +79,7 @@
     this.fuel = Math.min(this.maxFuel, this.fuel + amount);
   };
 
-  FlightPhysics.prototype.update = function (dt, input, storm, terrain, runway, refitStats, simTime, beaconsCleared) {
+  FlightPhysics.prototype.update = function (dt, input, storm, terrain, runway, refitStats, simTime, beaconsCleared, forecastGustMult) {
     if (this.crashed || this.landed) return;
     dt = Math.min(dt, 0.05);
 
@@ -100,7 +100,7 @@
 
     // 2. Solar Wind Gusts & Storm Turbulence
     var gustWave = Math.sin(simTime * st.gustFreq * 2.1) * 0.65 + Math.sin(simTime * st.gustFreq * 4.7 + 1.3) * 0.35;
-    var gustMag = st.gustStrength * mods.gustResistMult;
+    var gustMag = st.gustStrength * mods.gustResistMult * (forecastGustMult || 1.0);
     var altFactor = Aurora.clamp(this.pos.y / 90, 0.25, 1.35);
     this.gustVec.set(
       gustWave * gustMag * altFactor,

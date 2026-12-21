@@ -1,5 +1,5 @@
 /* ============================================================================
- * AURORA RESCUE — Feats, Campaign Records & Grade Evaluator (12 Feats)
+ * AURORA RESCUE — Feats, Campaign Records & Grade Evaluator (18 Feats)
  * Persists best sortie times, grades, unlocked feats, livery & rival tier
  * cleanly in localStorage with safe fallback for restricted environments.
  * ========================================================================== */
@@ -15,6 +15,7 @@
       bestGrades: {},      // sortieId -> 'S+'|'S'|'A'|'B'|'C'
       bestScores: {},      // sortieId -> number
       feats: {},           // featId -> timestamp
+      clearedBeacons: {},  // beaconId -> true (tracks unique beacons across 6 sorties / 24 total)
       totalRescued: 0,
       campaignsCompleted: 0,
       livery: 'coast-guard',
@@ -109,6 +110,16 @@
     return isNew;
   };
 
+  FeatTracker.prototype._recordBeaconCleared = function (beaconId) {
+    if (!beaconId) return;
+    if (!this.records.clearedBeacons) this.records.clearedBeacons = {};
+    this.records.clearedBeacons[beaconId] = true;
+    var totalNeeded = (Aurora.MANIFEST && Aurora.MANIFEST.counts && Aurora.MANIFEST.counts.beacons) || 24;
+    if (Object.keys(this.records.clearedBeacons).length >= totalNeeded) {
+      this.unlock('ALL_24_BEACONS');
+    }
+  };
+
   FeatTracker.prototype.onBeaconThreaded = function (info) {
     this.unlock('FIRST_FLARE');
     if (info.bullseye) {
@@ -119,8 +130,24 @@
       this.sortieCockpitDrops++;
       if (this.sortieCockpitDrops >= 2) this.unlock('COCKPIT_PILOT');
     }
+    if (info.sonarLocked) this.unlock('SONAR_HUNTER');
+    if (info.flareGuided) this.unlock('FLARE_GUIDE');
+    this._recordBeaconCleared(info.beaconId);
     this.records.totalRescued = (this.records.totalRescued || 0) + (info.survivors || 3);
     saveRecords(this.records);
+  };
+
+  FeatTracker.prototype.onHoistRescue = function (info) {
+    this.unlock('FIRST_HOIST');
+    if (info.sonarLocked) this.unlock('SONAR_HUNTER');
+    if (info.flareGuided) this.unlock('FLARE_GUIDE');
+    this._recordBeaconCleared(info.beaconId);
+    this.records.totalRescued = (this.records.totalRescued || 0) + (info.survivors || 4);
+    saveRecords(this.records);
+  };
+
+  FeatTracker.prototype.onIcebreakerRefuel = function () {
+    this.unlock('SHIP_REFUEL');
   };
 
   FeatTracker.prototype.updateFlight = function (dt, plane) {
@@ -159,9 +186,11 @@
     }
     if (summary.touchdownSink < 3.6) this.unlock('BUTTER_LANDING');
     if (summary.fuelPct > 40) this.unlock('FUEL_MISER');
-    if (summary.sortieId === 3) this.unlock('STORM_RIDER');
+    if (summary.stormTier >= 3 || summary.sortieId >= 3) this.unlock('STORM_RIDER');
+    if (summary.sortieId === 5 && summary.stormTier >= 4) this.unlock('CROWN_SURVIVOR');
     if (summary.campaignComplete) {
       this.unlock('FULL_CAMPAIGN');
+      if (summary.beaconsHit >= summary.totalBeacons) this.unlock('ALL_24_BEACONS');
       this.records.campaignsCompleted = (this.records.campaignsCompleted || 0) + 1;
     }
 

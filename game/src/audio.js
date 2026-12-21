@@ -171,5 +171,32 @@
     this._playTone(72, 0.55, 'square', 0.24, 0.06);
   };
 
+  SoundEngine.prototype.playSonarPing = function () {
+    this._playTone(1180, 0.16, 'sine', 0.24, 0.0);
+    this._playTone(1180, 0.22, 'sine', 0.10, 0.26);
+  };
+
+  SoundEngine.prototype.playFlareDrop = function () {
+    this._playTone(540, 0.08, 'triangle', 0.18, 0.0);
+    this._playTone(880, 0.14, 'sine', 0.14, 0.05);
+  };
+
+  SoundEngine.prototype.playHoistStart = function () {
+    this._playTone(340, 0.14, 'triangle', 0.18, 0.0);
+    this._playTone(460, 0.16, 'triangle', 0.16, 0.10);
+  };
+
+  SoundEngine.prototype.playHoistComplete = function () {
+    this._playTone(587.33, 0.16, 'triangle', 0.24, 0.0);
+    this._playTone(783.99, 0.18, 'triangle', 0.26, 0.09);
+    this._playTone(1174.66, 0.30, 'sine', 0.28, 0.18);
+  };
+
+  SoundEngine.prototype.playShipRefuel = function () {
+    this._playTone(185, 0.35, 'sawtooth', 0.18, 0.0);
+    this._playTone(523.25, 0.20, 'sine', 0.20, 0.12);
+    this._playTone(659.25, 0.24, 'sine', 0.22, 0.24);
+  };
+
   Aurora.SoundEngine = SoundEngine;
 })(window);

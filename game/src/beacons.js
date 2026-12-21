@@ -1,6 +1,6 @@
 /* ============================================================================
  * AURORA RESCUE — Rescue Beacons, Stranded Camps, Flare Pillars & Supply Rings
- * Builds 4 grounded Arctic survivor camps per sortie (16 total), tall warm
+ * Builds 4 grounded Arctic survivor camps per sortie (24 total), tall warm
  * orange flare columns, glowing aerial drop rings, and parachute supply crates.
  * ========================================================================== */
 (function (global) {
@@ -221,6 +221,7 @@
       radius: 21.5,
       rescued: false,
       bullseye: false,
+      sonarLocked: false,
       root: root,
       ringGroup: ringGroup,
       chevGroup: chevGroup,
