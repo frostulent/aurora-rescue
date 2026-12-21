@@ -113,8 +113,9 @@
     var targetPos, label, sublabel, color;
     if (active) {
       targetPos = active.pos;
-      label = 'BEACON ' + (active.index + 1) + ' · ' + active.def.name.toUpperCase();
-      color = '#ff9838';
+      var triTag = active.triage ? (' [' + active.triage.shortTag + ']') : '';
+      label = 'BEACON ' + (active.index + 1) + ' · ' + active.def.name.toUpperCase() + triTag;
+      color = (active.triage && active.triage.id === 'CRITICAL') ? '#ff6a54' : '#ff9838';
     } else {
       var rw = state.sortie.runway;
       targetPos = new THREE.Vector3(rw.x, 12, rw.z + rw.length * 0.35);
@@ -344,7 +345,7 @@
 
     // Storm badge pill
     var st = state.storm;
-    var stormCol = st.tier === 0 ? '#55e8c8' : st.tier === 1 ? '#64d8ff' : st.tier === 2 ? '#ffb84d' : st.tier === 3 ? '#df78ff' : '#ff64b8';
+    var stormCol = st.tier === 0 ? '#55e8c8' : st.tier === 1 ? '#64d8ff' : st.tier === 2 ? '#ffb84d' : st.tier === 3 ? '#df78ff' : st.tier === 4 ? '#ff64b8' : '#ffb8f8';
     ctx.fillStyle = stormCol;
     ctx.font = '700 10px ui-monospace, Menlo, Consolas, monospace';
     ctx.fillText(st.badge, x + 12, y + 34);
@@ -418,7 +419,7 @@
   };
 
   HudRenderer.prototype._drawLeftTapes = function (ctx, plane, storm) {
-    var x = 18, y = 175, w = 136, h = 250;
+    var x = 18, y = 112, w = 136, h = 232;
     ctx.save();
     roundRect(ctx, x, y, w, h, 8);
     ctx.fillStyle = 'rgba(6, 14, 30, 0.68)';
@@ -430,28 +431,28 @@
     var kts = Math.round(plane.speed * 1.94384);
     ctx.fillStyle = '#7bd9f5';
     ctx.font = '700 10px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText('AIRSPEED', x + 12, y + 20);
+    ctx.fillText('AIRSPEED', x + 12, y + 18);
     ctx.fillStyle = plane.stallWarning ? '#ff5c5c' : '#eefaff';
-    ctx.font = '800 24px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText(kts + ' KT', x + 12, y + 45);
+    ctx.font = '800 22px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText(kts + ' KT', x + 12, y + 41);
 
     // Throttle gauge
-    this._drawBar(ctx, x + 12, y + 62, w - 24, 12, plane.throttle, plane.boosting ? '#ff9d3b' : '#3bf0b8',
+    this._drawBar(ctx, x + 12, y + 57, w - 24, 11, plane.throttle, plane.boosting ? '#ff9d3b' : '#3bf0b8',
       'THR ' + Math.round(plane.throttle * 100) + '%' + (plane.boosting ? ' BOOST' : ''));
 
     // Fuel gauge
     var fuelPct = Aurora.clamp(plane.fuel / Math.max(1, plane.maxFuel), 0, 1);
-    this._drawBar(ctx, x + 12, y + 110, w - 24, 12, fuelPct, fuelPct < 0.22 ? '#ff5e4d' : '#ffd24d',
+    this._drawBar(ctx, x + 12, y + 101, w - 24, 11, fuelPct, fuelPct < 0.22 ? '#ff5e4d' : '#ffd24d',
       'FUEL ' + Math.round(fuelPct * 100) + '%');
 
     // Wing Icing gauge
     var icePct = Aurora.clamp(plane.icing / 100, 0, 1);
     var iceCol = icePct > 0.55 ? '#ff6454' : icePct > 0.28 ? '#6fe0ff' : '#3ac8ff';
-    this._drawBar(ctx, x + 12, y + 158, w - 24, 12, icePct, iceCol,
+    this._drawBar(ctx, x + 12, y + 145, w - 24, 11, icePct, iceCol,
       'WING ICE ' + Math.round(plane.icing) + '%');
 
     // Boost / Thermal De-ice reserve
-    this._drawBar(ctx, x + 12, y + 206, w - 24, 10, plane.boostEnergy, '#ff8d3b',
+    this._drawBar(ctx, x + 12, y + 189, w - 24, 10, plane.boostEnergy, '#ff8d3b',
       'THERMAL BOOST');
 
     ctx.restore();
@@ -670,24 +671,25 @@
 
   HudRenderer.prototype._drawRescueSystemsCard = function (ctx, state) {
     var rs = state.rescue;
+    var mv = state.medevac;
     if (!rs) return;
-    var x = 18, y = 438, w = 246, h = 158;
+    var x = 18, y = 356, w = 272, h = 232;
     ctx.save();
     roundRect(ctx, x, y, w, h, 8);
-    ctx.fillStyle = 'rgba(5, 13, 28, 0.78)';
+    ctx.fillStyle = 'rgba(5, 13, 28, 0.80)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(72, 232, 200, 0.44)';
+    ctx.strokeStyle = (mv && mv.thermal.active) ? 'rgba(255, 224, 102, 0.62)' : 'rgba(72, 232, 200, 0.44)';
     ctx.lineWidth = 1;
     ctx.stroke();
 
     // Header + ABOARD counter
     ctx.fillStyle = '#58ffd0';
     ctx.font = '800 10px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText('RESCUE SYSTEMS', x + 10, y + 16);
+    ctx.fillText('RESCUE & MEDEVAC (8)', x + 10, y + 15);
 
     ctx.fillStyle = '#ffd966';
     ctx.textAlign = 'right';
-    ctx.fillText('ABOARD ' + rs.hoist.aboardCount, x + w - 10, y + 16);
+    ctx.fillText('ABOARD ' + rs.hoist.aboardCount, x + w - 10, y + 15);
     ctx.textAlign = 'left';
 
     // 1. HOIST [H]
@@ -703,15 +705,15 @@
       hoistCol = '#8fb8d6';
     }
     ctx.fillStyle = '#7bd9f5';
-    ctx.font = '700 10px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText('HOIST [H]', x + 10, y + 36);
+    ctx.font = '700 9.5px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText('HOIST [H]', x + 10, y + 32);
     ctx.fillStyle = hoistCol;
-    ctx.fillText(hoistLabel, x + 76, y + 36);
+    ctx.fillText(hoistLabel, x + 76, y + 32);
     if (rs.hoist.active) {
-      roundRect(ctx, x + 10, y + 41, w - 20, 6, 3);
+      roundRect(ctx, x + 10, y + 37, w - 20, 5, 2.5);
       ctx.fillStyle = 'rgba(20, 42, 68, 0.9)';
       ctx.fill();
-      roundRect(ctx, x + 10, y + 41, Math.max(6, (w - 20) * Aurora.clamp(rs.hoist.progress, 0, 1)), 6, 3);
+      roundRect(ctx, x + 10, y + 37, Math.max(6, (w - 20) * Aurora.clamp(rs.hoist.progress, 0, 1)), 5, 2.5);
       ctx.fillStyle = '#38ffba';
       ctx.fill();
     }
@@ -720,7 +722,7 @@
     var sonarLine, sonarCol;
     if (rs.sonar.lockTimer > 0 && rs.sonar.lockBeacon) {
       var bName = rs.sonar.lockBeacon.def.name.toUpperCase();
-      if (bName.length > 13) bName = bName.slice(0, 13);
+      if (bName.length > 14) bName = bName.slice(0, 14);
       sonarLine = 'LOCK ' + bName + ' ' + rs.sonar.lockDist + 'm';
       sonarCol = '#38f2ff';
     } else if (rs.sonar.cooldown > 0.1) {
@@ -731,59 +733,104 @@
       sonarCol = '#58ffd0';
     }
     ctx.fillStyle = '#7bd9f5';
-    ctx.fillText('SONAR [F]', x + 10, y + 64);
+    ctx.fillText('SONAR [F]', x + 10, y + 57);
     ctx.fillStyle = sonarCol;
-    ctx.fillText(sonarLine, x + 76, y + 64);
+    ctx.fillText(sonarLine, x + 76, y + 57);
     if (rs.sonar.lockTimer > 0 && rs.sonar.lockBeacon) {
       ctx.fillStyle = '#9fefff';
-      ctx.font = '600 9.5px ui-monospace, Menlo, Consolas, monospace';
-      ctx.fillText('BRG ' + String(rs.sonar.lockBearingDeg).padStart(3, '0') + '° · LOCK ' + rs.sonar.lockTimer.toFixed(1) + 's', x + 76, y + 77);
-      ctx.font = '700 10px ui-monospace, Menlo, Consolas, monospace';
+      ctx.font = '600 9px ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillText('BRG ' + String(rs.sonar.lockBearingDeg).padStart(3, '0') + '° · LOCK ' + rs.sonar.lockTimer.toFixed(1) + 's', x + 76, y + 69);
+      ctx.font = '700 9.5px ui-monospace, Menlo, Consolas, monospace';
     }
 
     // 3. FLARES [G]
     ctx.fillStyle = '#7bd9f5';
-    ctx.fillText('FLARE [G]', x + 10, y + 96);
+    ctx.fillText('FLARE [G]', x + 10, y + 86);
     var litTag = rs.flares.active.length > 0 ? (' · ' + rs.flares.active.length + ' LIT') : '';
     ctx.fillStyle = rs.flares.active.length > 0 ? '#ffe07d' : '#d6eefc';
-    ctx.fillText(rs.flares.remaining + '/' + rs.flares.maxCount + litTag, x + 76, y + 96);
+    ctx.fillText(rs.flares.remaining + '/' + rs.flares.maxCount + litTag, x + 76, y + 86);
     for (var fi = 0; fi < Math.min(10, rs.flares.maxCount); fi++) {
       ctx.fillStyle = fi < rs.flares.remaining ? '#ffd457' : 'rgba(120, 154, 184, 0.28)';
-      ctx.fillRect(x + 158 + fi * 7.5, y + 88, 5, 9);
+      ctx.fillRect(x + 178 + fi * 7.5, y + 78, 5, 8);
     }
 
     // 4. AURORA FORECAST
     var fc = rs.forecast;
     ctx.fillStyle = '#7bd9f5';
-    ctx.fillText('FORECAST', x + 10, y + 118);
+    ctx.fillText('FORECAST', x + 10, y + 105);
     ctx.fillStyle = fc.color;
-    ctx.font = '700 9.5px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText(fc.hudLine.slice(0, 26), x + 76, y + 118);
+    ctx.font = '700 9px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText(fc.hudLine.slice(0, 29), x + 76, y + 105);
 
     // 5. ICEBREAKER RENDEZVOUS
     ctx.fillStyle = '#7bd9f5';
-    ctx.font = '700 10px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText('SHIP', x + 10, y + 140);
+    ctx.font = '700 9.5px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText('SHIP', x + 10, y + 124);
     var shipStr = rs.ship.cooldown > 0.1
       ? ('REFUELED · CD ' + Math.ceil(rs.ship.cooldown) + 's')
       : (rs.ship.name.toUpperCase() + ' · ' + Math.round(rs.ship.distToPlane) + 'm');
     ctx.fillStyle = rs.ship.distToPlane < 450 ? '#3ef2d6' : '#a8d0ea';
-    ctx.fillText(shipStr, x + 76, y + 140);
+    ctx.fillText(shipStr, x + 76, y + 124);
+
+    // Subtle divider between base SAR (1-5) and v3 Medevac/FLIR/Cache (6-8)
+    ctx.strokeStyle = 'rgba(92, 206, 232, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(x + 10, y + 134);
+    ctx.lineTo(x + w - 10, y + 134);
+    ctx.stroke();
+
+    // 6. FLIR THERMAL CAMERA [V]
+    ctx.fillStyle = '#7bd9f5';
+    ctx.fillText('FLIR [V]', x + 10, y + 150);
+    if (mv) {
+      ctx.fillStyle = mv.thermal.active ? '#ffe066' : '#96bcd8';
+      ctx.font = '700 9px ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillText(mv.getThermalHudLine().slice(0, 30), x + 76, y + 150);
+    }
+
+    // 7. MEDEVAC TRIAGE + CABIN STABILIZATION
+    ctx.fillStyle = '#7bd9f5';
+    ctx.font = '700 9.5px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText('TRIAGE', x + 10, y + 169);
+    if (mv) {
+      var nl = mv.triage.nearestLevel || Aurora.TRIAGE_LEVELS.STABLE;
+      var tCamp = mv.triage.nearestBeacon ? mv.triage.nearestBeacon.def.name.toUpperCase().slice(0, 14) : 'ALL CLEAR';
+      ctx.fillStyle = mv.triage.nearestBeacon ? nl.color : '#58ffd0';
+      ctx.fillText((mv.triage.nearestBeacon ? (nl.label + ' · ' + tCamp) : 'ALL CAMPS CLEARED'), x + 76, y + 169);
+
+      ctx.fillStyle = mv.triage.aboard > 0 ? '#78ffcb' : '#8fb8d6';
+      ctx.font = '600 9px ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillText(mv.getCabinStatusLine(), x + 10, y + 186);
+    }
+
+    // 8. SUPPLY CACHE DROP [B]
+    ctx.fillStyle = '#7bd9f5';
+    ctx.font = '700 9.5px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText('CACHE [B]', x + 10, y + 206);
+    if (mv) {
+      var dropTag = mv.caches.active.length > 0 ? (' · ' + mv.caches.active.length + ' CHUTE') : (mv.caches.deliveredCount > 0 ? (' · ' + mv.caches.deliveredCount + ' SUP') : '');
+      ctx.fillStyle = mv.caches.active.length > 0 ? '#66f2ff' : '#d6eefc';
+      ctx.fillText(mv.caches.remaining + '/' + mv.caches.maxCount + dropTag, x + 76, y + 206);
+      for (var ci = 0; ci < Math.min(6, mv.caches.maxCount); ci++) {
+        ctx.fillStyle = ci < mv.caches.remaining ? '#58ffd0' : 'rgba(120, 154, 184, 0.28)';
+        ctx.fillRect(x + 196 + ci * 10, y + 198, 7, 8);
+      }
+    }
 
     ctx.restore();
   };
 
   HudRenderer.prototype._drawControlsHint = function (ctx, state) {
-    var text = 'WASD/ARROWS FLY · SHIFT/CTRL THR · SPACE BOOST · H HOIST · F SONAR · G FLARE · C CAM · M MOUSE' +
+    var text = 'WASD/ARROWS FLY · SHIFT/CTRL THR · SPACE BOOST · H HOIST · F SONAR · G FLARE · V FLIR · B CACHE · C CAM · M MOUSE' +
       (state.mouseSteer ? ' [ON]' : '') + ' · P PAUSE · R RETRY';
     ctx.save();
-    ctx.font = '600 10px ui-monospace, Menlo, Consolas, monospace';
-    var tw = ctx.measureText(text).width + 20;
+    ctx.font = '600 9.5px ui-monospace, Menlo, Consolas, monospace';
+    var tw = ctx.measureText(text).width + 18;
     roundRect(ctx, 18, this.h - 32, tw, 20, 5);
     ctx.fillStyle = 'rgba(5, 13, 28, 0.65)';
     ctx.fill();
     ctx.fillStyle = 'rgba(176, 218, 240, 0.85)';
-    ctx.fillText(text, 28, this.h - 18);
+    ctx.fillText(text, 27, this.h - 18);
     ctx.restore();
   };
 
@@ -1138,6 +1185,7 @@
   HudRenderer.prototype._drawCockpitSideReadouts = function (ctx, state) {
     var plane = state.plane;
     var rs = state.rescue;
+    var mv = state.medevac;
     var fcStr = rs ? ('FORECAST: ' + rs.forecast.hudLine) : 'FORECAST NOMINAL';
     var fcCol = rs ? rs.forecast.color : '#9ee2ff';
     var sonarStr = 'SONAR [F] READY';
@@ -1147,25 +1195,34 @@
     } else if (rs && rs.sonar.cooldown > 0.1) {
       sonarStr = 'SONAR CD ' + rs.sonar.cooldown.toFixed(1) + 's';
     }
+    var flirStr = mv
+      ? ('FLIR [V]: ' + (mv.thermal.active ? (mv.thermal.signaturesCount + ' SIGS · ' + mv.thermal.nearestName.toUpperCase() + ' ' + mv.thermal.nearestDist + 'm') : 'STANDBY'))
+      : 'FLIR [V] STANDBY';
+    var cabStr = mv ? mv.getCabinStatusLine() : 'CABIN: STANDBY';
+    var cacheStr = mv ? ('CACHE [B] ' + mv.caches.remaining + '/' + mv.caches.maxCount) : 'CACHE [B] 4/4';
+
     var line1 = fcStr + '  ·  GUST ' + Math.abs(plane.gustVec.x).toFixed(1) + ' m/s';
     var line2 = sonarStr + '  ·  HOIST [H] ABOARD ' + (rs ? rs.hoist.aboardCount : 0) +
       '  ·  FLARES [G] ' + (rs ? rs.flares.remaining : 6);
+    var line3 = flirStr + '  ·  ' + cabStr + '  ·  ' + cacheStr;
 
     ctx.save();
-    ctx.font = '700 10px ui-monospace, Menlo, Consolas, monospace';
-    var tw = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 28;
-    roundRect(ctx, this.w * 0.5 - tw * 0.5, 68, tw, 36, 6);
-    ctx.fillStyle = 'rgba(6, 14, 30, 0.78)';
+    ctx.font = '700 9.5px ui-monospace, Menlo, Consolas, monospace';
+    var tw = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width, ctx.measureText(line3).width) + 28;
+    roundRect(ctx, this.w * 0.5 - tw * 0.5, 68, tw, 49, 6);
+    ctx.fillStyle = 'rgba(6, 14, 30, 0.80)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(72, 224, 210, 0.42)';
+    ctx.strokeStyle = (mv && mv.thermal.active) ? 'rgba(255, 224, 102, 0.55)' : 'rgba(72, 224, 210, 0.42)';
     ctx.lineWidth = 1;
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = fcCol;
-    ctx.fillText(line1, this.w * 0.5, 82);
+    ctx.fillText(line1, this.w * 0.5, 81);
     ctx.fillStyle = '#7cefff';
-    ctx.fillText(line2, this.w * 0.5, 97);
+    ctx.fillText(line2, this.w * 0.5, 95);
+    ctx.fillStyle = (mv && mv.thermal.active) ? '#ffe066' : '#78ffcb';
+    ctx.fillText(line3, this.w * 0.5, 109);
     ctx.restore();
   };
 
@@ -1183,7 +1240,7 @@
       ctx.save();
       ctx.font = '800 13px ui-monospace, Menlo, Consolas, monospace';
       var ww = ctx.measureText(warn).width + 28;
-      var wy = state.cameraMode === 'cockpit' ? 112 : 78;
+      var wy = state.cameraMode === 'cockpit' ? 124 : 78;
       roundRect(ctx, cx - ww * 0.5, wy, ww, 28, 6);
       ctx.fillStyle = 'rgba(180, 28, 28, 0.85)';
       ctx.fill();

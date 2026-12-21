@@ -2,26 +2,28 @@
  * AURORA RESCUE (极光夜航) — System Manifest & Quantified Game Specification
  * Loaded FIRST so the full architecture is immediately readable.
  *
- * QUANTIFIED DEPTH (v2.0.0):
- *   6 SORTIES · 24 RESCUE BEACONS · 18 FEATS · 12 HANGAR REFITS
- *   4 AURORA STORMS · 3 GHOST RIVAL TIERS · 3 AIRCRAFT LIVERIES
- *   5 ACTIVE RESCUE SYSTEMS (Hoist · Sonar · Flares · Forecast · Icebreaker)
+ * QUANTIFIED DEPTH (v3.0.0):
+ *   8 SORTIES · 32 RESCUE BEACONS · 24 FEATS · 16 HANGAR REFITS
+ *   5 AURORA STORMS · 3 GHOST RIVAL TIERS · 3 AIRCRAFT LIVERIES
+ *   8 ACTIVE RESCUE SYSTEMS (Hoist · Sonar · Flares · Forecast · Icebreaker ·
+ *     FLIR Thermal Camera · Medevac Triage · Supply Cache Drop)
  *
  * SYSTEMS & MODULES (script load order):
- *   1. manifest.js       — Master data tables, seeded PRNG, 6 sorties, 12 refits, 18 feats
- *   2. rescue-systems.js — Rescue hoist (H), sonar ping (F), flares (G), forecast, icebreaker
- *   3. feats.js          — 18 live achievement evaluators, grading, localStorage records
- *   4. rival.js          — Ghost rival rescue plane spline AI, 3 pace tiers, split delta
- *   5. physics.js        — 6-DOF arcade-sim aerodynamics, fuel, icing, gusts, landing
- *   6. beacons.js        — 24 stranded-survivor camps, flare pillars, rings, supply drops
- *   7. hud.js            — 2D avionics HUD, rescue systems panel, cockpit IFR dials, minimap
- *   8. terrain.js        — Procedural moonlit arctic fjord, icebergs, village, ice runway
- *   9. world-life.js     — Aurora borealis GLSL sky & 3D curtains, stars, moon, lightning
- *  10. aircraft.js       — Twin-engine amphibious rescue seaplane, 3 liveries, searchlight
- *  11. effects.js        — Snow/blizzard, smoke, chutes, contrails, victory fireworks
- *  12. audio.js          — Procedural WebAudio synth (turboprops, wind, sonar, hoist, flares)
- *  13. shot-staging.js   — Deterministic ?shot=cover|cockpit|title|victory scene stager
- *  14. main.js           — Three.js r128 loop, cameras, input, refit hangar, UI flow
+ *   1. manifest.js        — Master data tables, seeded PRNG, 8 sorties, 16 refits, 24 feats
+ *   2. rescue-systems.js  — Rescue hoist (H), sonar ping (F), flares (G), forecast, icebreaker
+ *   3. medevac-systems.js — FLIR thermal camera (V), medevac triage, supply cache drop (B)
+ *   4. feats.js           — 24 live achievement evaluators, grading, localStorage records
+ *   5. rival.js           — Ghost rival rescue plane spline AI, 3 pace tiers, split delta
+ *   6. physics.js         — 6-DOF arcade-sim aerodynamics, fuel, icing, gusts, landing
+ *   7. beacons.js         — 32 stranded-survivor camps, flare pillars, rings, supply drops
+ *   8. hud.js             — 2D avionics HUD, rescue & medevac panel, cockpit IFR dials, minimap
+ *   9. terrain.js         — Procedural moonlit arctic fjord, icebergs, village, ice runway
+ *  10. world-life.js      — Aurora borealis GLSL sky & 3D curtains, stars, moon, lightning
+ *  11. aircraft.js        — Twin-engine amphibious rescue seaplane, 3 liveries, searchlight
+ *  12. effects.js         — Snow/blizzard, smoke, chutes, contrails, victory fireworks
+ *  13. audio.js           — Procedural WebAudio synth (turboprops, wind, sonar, hoist, flares)
+ *  14. shot-staging.js    — Deterministic ?shot=cover|cockpit|title|victory scene stager
+ *  15. main.js            — Three.js r128 loop, cameras, input, refit hangar, UI flow
  * ========================================================================== */
 (function (global) {
   'use strict';
@@ -64,18 +66,19 @@
     title: 'AURORA RESCUE',
     subtitleCn: '极光夜航',
     tagline: 'Arctic Night Search & Rescue Flight',
-    version: '2.0.0',
+    version: '3.0.0',
     counts: {
-      sorties: 6,
-      beacons: 24,
-      feats: 18,
-      refits: 12,
-      auroraStorms: 4,
+      sorties: 8,
+      beacons: 32,
+      feats: 24,
+      refits: 16,
+      auroraStorms: 5,
       rivalTiers: 3,
       liveries: 3,
+      rescueSystems: 8,
       cameras: 2
     },
-    stripText: '6 SORTIES · 24 BEACONS · 18 FEATS · 12 REFITS · 4 AURORA STORMS',
+    stripText: '8 SORTIES · 32 BEACONS · 24 FEATS · 16 REFITS · 5 AURORA STORMS',
     controls: [
       { keys: 'Arrows / WASD', action: 'Pitch & Roll (I: invert pitch)' },
       { keys: 'Shift / Ctrl', action: 'Throttle Up / Down (T: W/S throttle)' },
@@ -83,6 +86,8 @@
       { keys: 'H', action: 'Rescue Hoist Winch (low & slow over survivor camp)' },
       { keys: 'F', action: 'Sonar Ping (whiteout beacon lock & bearing)' },
       { keys: 'G', action: 'Drop Illumination Flare (lights camp & drop bonus)' },
+      { keys: 'V', action: 'FLIR Thermal Camera (heat signatures & thermal-guided bonus)' },
+      { keys: 'B', action: 'Supply Cache Drop (parachute crate onto uncleared camp)' },
       { keys: 'C', action: 'Toggle Camera (Chase / Cockpit IFR)' },
       { keys: 'M', action: 'Toggle Optional Mouse Steer' },
       { keys: '7 / 8 / 9', action: 'Select Hangar Refit Between Sorties' },
@@ -90,7 +95,7 @@
     ]
   };
 
-  // 4 Escalating Aurora Storms (+ Clear Tier 0 for Sortie 1; 5 total entries)
+  // 5 Escalating Aurora Storms (+ Clear Tier 0 for Sortie 1; 6 total entries)
   Aurora.STORMS = [
     {
       id: 'clear',
@@ -171,10 +176,26 @@
       lightningRate: 0.56,
       turbulence: 0.72,
       description: 'Extreme coronal aurora crown surge: crimson-magenta curtains, severe shear, rapid rime icing, and ridge lightning.'
+    },
+    {
+      id: 'polar-vortex',
+      tier: 5,
+      name: 'Polar Vortex Collapse',
+      badge: 'STORM 5 · POLAR VORTEX',
+      auroraIntensity: 2.65,
+      auroraColorShift: 1.85,
+      snowDensity: 1.32,
+      gustStrength: 17.8,
+      gustFreq: 1.26,
+      icingRate: 3.65,
+      fogDensity: 0.00080,
+      lightningRate: 0.78,
+      turbulence: 0.86,
+      description: 'Catastrophic polar vortex collapse: blazing magenta-white corona overhead, violent cross-fjord shear, dense whiteout, and rapid wing icing.'
     }
   ];
 
-  // 6 Sorties × 4 Named Stranded-Survivor Beacons = 24 Beacons + Lit Ice Runway per sortie
+  // 8 Sorties × 4 Named Stranded-Survivor Beacons = 32 Beacons + Lit Ice Runway per sortie
   Aurora.SORTIES = [
     {
       id: 0,
@@ -315,10 +336,58 @@
         { id: 'b6-3', name: 'Magnetosphere Wreck', xOffset: 54,  x: 54,  y: 76, z: -3500, camp: 'snowcat', survivors: 5 },
         { id: 'b6-4', name: 'Polar Crown Spire',   xOffset: -48, x: -48, y: 82, z: -4680, camp: 'floe',    survivors: 6 }
       ]
+    },
+    {
+      id: 6,
+      code: 'S-07',
+      name: 'Avalanche Valley',
+      region: 'Disko Glacier Avalanche Gorge',
+      stormTier: 4,
+      seed: 773,
+      length: 6100,
+      parTime: 116,
+      fuelStart: 88,
+      fjordCurveAmp: 335,
+      fjordCurveFreq: 0.00155,
+      fjordHalfWidth: 230,
+      ridgeHeight: 375,
+      briefing: 'A glacier avalanche has buried four expedition camps deep in Disko Gorge under a Tier-4 crown surge. Switch on FLIR Thermal Camera (V) to pinpoint heat signatures, drop Supply Caches (B), hoist critical teams (H), and land at Glacier Ridge Strip.',
+      runway: { x: 0, z: -6020, length: 255, width: 44, name: 'Glacier Ridge Strip' },
+      icebreaker: { z: -3100, xOffset: -28, name: 'R/V Borealis' },
+      beacons: [
+        { id: 'b7-1', name: 'Avalanche Bowl East',  xOffset: -56, x: -56, y: 78, z: -1180, camp: 'tents',   survivors: 5 },
+        { id: 'b7-2', name: 'Buried Snowcat 9',     xOffset: 62,  x: 62,  y: 86, z: -2460, camp: 'snowcat', survivors: 6 },
+        { id: 'b7-3', name: 'Serac Thermal Pocket', xOffset: -58, x: -58, y: 80, z: -3740, camp: 'floe',    survivors: 5 },
+        { id: 'b7-4', name: 'Gorge Relay Spire',    xOffset: 50,  x: 50,  y: 84, z: -5020, camp: 'mast',    survivors: 6 }
+      ]
+    },
+    {
+      id: 7,
+      code: 'S-08',
+      name: 'Polar Dawn Medevac',
+      region: 'North Pole Dawn Trench',
+      stormTier: 5,
+      seed: 887,
+      length: 6500,
+      parTime: 126,
+      fuelStart: 86,
+      fjordCurveAmp: 350,
+      fjordCurveFreq: 0.0016,
+      fjordHalfWidth: 225,
+      ridgeHeight: 395,
+      briefing: 'Final medevac under Polar Vortex Collapse as faint arctic dawn breaks along the northern horizon. Prioritize critical triage camps with FLIR Thermal (V), Supply Caches (B), Sonar (F), and Rescue Hoist (H), then touch down at Polar Dawn Sanctuary.',
+      runway: { x: 0, z: -6420, length: 250, width: 44, name: 'Polar Dawn Sanctuary' },
+      icebreaker: { z: -3320, xOffset: 30, name: 'R/V Borealis' },
+      beacons: [
+        { id: 'b8-1', name: 'Vortex Medevac Alpha', xOffset: 58,  x: 58,  y: 82, z: -1260, camp: 'tents',   survivors: 6 },
+        { id: 'b8-2', name: 'Dawn Edge Icefield',   xOffset: -64, x: -64, y: 88, z: -2640, camp: 'floe',    survivors: 6 },
+        { id: 'b8-3', name: 'Polar Core Convoy',    xOffset: 56,  x: 56,  y: 80, z: -4020, camp: 'snowcat', survivors: 7 },
+        { id: 'b8-4', name: 'Sanctuary Approach 1', xOffset: -46, x: -46, y: 84, z: -5380, camp: 'mast',    survivors: 6 }
+      ]
     }
   ];
 
-  // 12 Hangar Refits (3 dealt between sorties via keys 7 / 8 / 9)
+  // 16 Hangar Refits (3 dealt between sorties via keys 7 / 8 / 9)
   Aurora.REFITS = [
     {
       id: 'deice-boots',
@@ -415,29 +484,67 @@
       stat: '+4 illumination flares · +35% burn time',
       desc: 'Underwing magnesium chute rack carries extra long-burn arctic flares.',
       mods: { flareCountBonus: 4, flareDurationMult: 1.35 }
+    },
+    {
+      id: 'flir-gimbal',
+      name: 'FLIR Thermal Gimbal',
+      tag: 'FLIR',
+      stat: '+45% thermal range · +35% FLIR bonus',
+      desc: 'Stabilized infrared turret resolves buried avalanche heat signatures at long range.',
+      mods: { thermalRangeMult: 1.45, thermalBonusMult: 1.35 }
+    },
+    {
+      id: 'medbay-heater',
+      name: 'Cabin Medbay Heater',
+      tag: 'MEDEVAC',
+      stat: '+65% cabin stabilization · +20% triage score',
+      desc: 'Pressurized thermal medbay stabilizes critical hypothermia survivors rapidly in flight.',
+      mods: { triageStabilizeMult: 1.65, triageScoreMult: 1.20 }
+    },
+    {
+      id: 'supply-cache-rack',
+      name: 'Supply Cache Rack',
+      tag: 'CACHE',
+      stat: '+2 supply caches · +35% drop zone radius',
+      desc: 'Underbelly medical crate bay carries extra parachute caches with guided drogues.',
+      mods: { cacheCountBonus: 2, cacheRadiusMult: 1.35 }
+    },
+    {
+      id: 'avalanche-receiver',
+      name: 'Avalanche Beacon Receiver',
+      tag: 'TRIAGE',
+      stat: '+35% triage bonus · +65% triage lock range',
+      desc: '457 kHz transceiver decodes critical distress beacons through dense glacier whiteout.',
+      mods: { triageScoreMult: 1.35, triageRevealRangeMult: 1.65 }
     }
   ];
 
-  // 18 Unlockable Feats
+  // 24 Unlockable Feats
   Aurora.FEATS = [
-    { id: 'FIRST_FLARE',    name: 'First Signal',       icon: 'FLR', desc: 'Thread your first arctic rescue beacon ring.' },
-    { id: 'BULLSEYE_DROP',  name: 'Pinpoint Drop',      icon: 'EYE', desc: 'Thread a beacon ring within 6m of center.' },
-    { id: 'PERFECT_SORTIE', name: 'Clean Sweep',        icon: 'SWP', desc: 'Hit 3+ bullseye drops in a single sortie.' },
-    { id: 'ICE_BREAKER',    name: 'De-Ice Mastery',     icon: 'ICE', desc: 'Recover safely after wing icing exceeds 55%.' },
-    { id: 'LOW_PASS',       name: 'Fjord Skimmer',      icon: 'LOW', desc: 'Skim under 24m altitude over ice for 3.5s at >48 m/s.' },
-    { id: 'RIVAL_BEATEN',   name: 'Ahead of the Ghost', icon: 'GHT', desc: 'Finish a sortie ahead of the ghost rival plane.' },
-    { id: 'LEGEND_SLAYER',  name: 'Aurora Ace',         icon: 'ACE', desc: 'Beat the Aurora Ghost (Legend tier) rival.' },
-    { id: 'BUTTER_LANDING', name: 'Feather Touchdown',  icon: 'TDN', desc: 'Touch down on an ice runway at < 3.6 m/s sink rate.' },
-    { id: 'FUEL_MISER',     name: 'Reserve Discipline', icon: 'FUL', desc: 'Land on the ice runway with > 40% fuel remaining.' },
-    { id: 'STORM_RIDER',    name: 'Substorm Pilot',     icon: 'STM', desc: 'Complete a sortie in Storm 3+ (Geomagnetic or Crown Surge).' },
-    { id: 'COCKPIT_PILOT',  name: 'IFR Night Eyes',     icon: 'IFR', desc: 'Thread 2 rescue beacons from Cockpit camera view.' },
-    { id: 'FULL_CAMPAIGN',  name: 'Polar Legend',       icon: 'LGD', desc: 'Complete all 6 sorties and rescue all 24 teams.' },
-    { id: 'FIRST_HOIST',    name: 'Winch Extraction',   icon: 'HST', desc: 'Extract stranded survivors aboard using the rescue hoist (H).' },
-    { id: 'SONAR_HUNTER',   name: 'Whiteout Sonar',     icon: 'SNR', desc: 'Lock a beacon with Sonar Ping (F) and rescue that camp.' },
-    { id: 'FLARE_GUIDE',    name: 'Flare-Guided Drop',  icon: 'FLG', desc: 'Thread a beacon ring illuminated by a dropped flare (G).' },
-    { id: 'SHIP_REFUEL',    name: 'Icebreaker Refuel',  icon: 'SHP', desc: 'Rendezvous low over the icebreaker ship to refuel in flight.' },
-    { id: 'CROWN_SURVIVOR', name: 'Aurora Crown Ace',   icon: 'CRN', desc: 'Complete Sortie 6 (Aurora Crown) in the Tier-4 storm.' },
-    { id: 'ALL_24_BEACONS', name: '24-Beacon Vanguard', icon: 'B24', desc: 'Rescue all 24 named survivor beacons across all 6 sorties.' }
+    { id: 'FIRST_FLARE',      name: 'First Signal',       icon: 'FLR', desc: 'Thread your first arctic rescue beacon ring.' },
+    { id: 'BULLSEYE_DROP',    name: 'Pinpoint Drop',      icon: 'EYE', desc: 'Thread a beacon ring within 6m of center.' },
+    { id: 'PERFECT_SORTIE',   name: 'Clean Sweep',        icon: 'SWP', desc: 'Hit 3+ bullseye drops in a single sortie.' },
+    { id: 'ICE_BREAKER',      name: 'De-Ice Mastery',     icon: 'ICE', desc: 'Recover safely after wing icing exceeds 55%.' },
+    { id: 'LOW_PASS',         name: 'Fjord Skimmer',      icon: 'LOW', desc: 'Skim under 24m altitude over ice for 3.5s at >48 m/s.' },
+    { id: 'RIVAL_BEATEN',     name: 'Ahead of the Ghost', icon: 'GHT', desc: 'Finish a sortie ahead of the ghost rival plane.' },
+    { id: 'LEGEND_SLAYER',    name: 'Aurora Ace',         icon: 'ACE', desc: 'Beat the Aurora Ghost (Legend tier) rival.' },
+    { id: 'BUTTER_LANDING',   name: 'Feather Touchdown',  icon: 'TDN', desc: 'Touch down on an ice runway at < 3.6 m/s sink rate.' },
+    { id: 'FUEL_MISER',       name: 'Reserve Discipline', icon: 'FUL', desc: 'Land on the ice runway with > 40% fuel remaining.' },
+    { id: 'STORM_RIDER',      name: 'Substorm Pilot',     icon: 'STM', desc: 'Complete a sortie in Storm 3+ (Geomagnetic or higher).' },
+    { id: 'COCKPIT_PILOT',    name: 'IFR Night Eyes',     icon: 'IFR', desc: 'Thread 2 rescue beacons from Cockpit camera view.' },
+    { id: 'FULL_CAMPAIGN',    name: 'Polar Legend',       icon: 'LGD', desc: 'Complete all 8 sorties and rescue all 32 teams.' },
+    { id: 'FIRST_HOIST',      name: 'Winch Extraction',   icon: 'HST', desc: 'Extract stranded survivors aboard using the rescue hoist (H).' },
+    { id: 'SONAR_HUNTER',     name: 'Whiteout Sonar',     icon: 'SNR', desc: 'Lock a beacon with Sonar Ping (F) and rescue that camp.' },
+    { id: 'FLARE_GUIDE',      name: 'Flare-Guided Drop',  icon: 'FLG', desc: 'Thread a beacon ring illuminated by a dropped flare (G).' },
+    { id: 'SHIP_REFUEL',      name: 'Icebreaker Refuel',  icon: 'SHP', desc: 'Rendezvous low over the icebreaker ship to refuel in flight.' },
+    { id: 'CROWN_SURVIVOR',   name: 'Aurora Crown Ace',   icon: 'CRN', desc: 'Complete Sortie 6 (Aurora Crown) in the Tier-4 storm.' },
+    { id: 'CABIN_STABILIZED', name: 'Medbay 100%',        icon: 'STB', desc: 'Stabilize rescued survivors aboard cabin medbay to 100%.' },
+    { id: 'THERMAL_LOCK',     name: 'FLIR Thermal Lock',  icon: 'FLI', desc: 'Rescue a beacon ring or hoist while FLIR Thermal (V) is active.' },
+    { id: 'CRITICAL_TRIAGE',  name: 'Critical Medevac',   icon: 'CRI', desc: 'Rescue a CRITICAL-triage survivor camp by ring drop or hoist.' },
+    { id: 'CACHE_DELIVERY',   name: 'Supply Cache Drop',  icon: 'CCH', desc: 'Land a Supply Cache Drop (B) onto an uncleared survivor camp.' },
+    { id: 'AVALANCHE_ACE',    name: 'Avalanche Valley',   icon: 'AVL', desc: 'Complete Sortie 7 (Avalanche Valley) in the Tier-4 storm.' },
+    { id: 'VORTEX_CONQUEROR', name: 'Polar Vortex Ace',   icon: 'VTX', desc: 'Complete Sortie 8 (Polar Dawn Medevac) in the Tier-5 storm.' },
+    { id: 'ALL_32_BEACONS',   name: '32-Beacon Vanguard', icon: 'B32', desc: 'Rescue all 32 named survivor beacons across all 8 sorties.' }
   ];
 
   // 3 Ghost Rival Pace Tiers
@@ -502,7 +609,14 @@
       sonarRangeMult: 1,
       sonarCooldownMult: 1,
       flareCountBonus: 0,
-      flareDurationMult: 1
+      flareDurationMult: 1,
+      thermalRangeMult: 1,
+      thermalBonusMult: 1,
+      triageStabilizeMult: 1,
+      triageScoreMult: 1,
+      cacheCountBonus: 0,
+      cacheRadiusMult: 1,
+      triageRevealRangeMult: 1
     };
     if (!ownedIds || !ownedIds.length) return out;
     for (var i = 0; i < ownedIds.length; i++) {
@@ -511,7 +625,7 @@
           var mods = Aurora.REFITS[j].mods;
           for (var k in mods) {
             if (!Object.prototype.hasOwnProperty.call(mods, k)) continue;
-            if (k === 'dropRefuelBonus' || k === 'flareCountBonus') out[k] += mods[k];
+            if (k === 'dropRefuelBonus' || k === 'flareCountBonus' || k === 'cacheCountBonus') out[k] += mods[k];
             else out[k] *= mods[k];
           }
         }

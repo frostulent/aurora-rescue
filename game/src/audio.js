@@ -198,5 +198,20 @@
     this._playTone(659.25, 0.24, 'sine', 0.22, 0.24);
   };
 
+  SoundEngine.prototype.playThermalToggle = function (active) {
+    this._playTone(active ? 860 : 520, 0.09, 'sine', 0.16, 0.0);
+    this._playTone(active ? 1140 : 390, 0.12, 'triangle', 0.14, 0.06);
+  };
+
+  SoundEngine.prototype.playCacheDrop = function () {
+    this._playTone(390, 0.10, 'triangle', 0.18, 0.0);
+    this._playTone(280, 0.14, 'sine', 0.14, 0.07);
+  };
+
+  SoundEngine.prototype.playCacheDelivered = function () {
+    this._playTone(587.33, 0.14, 'triangle', 0.22, 0.0);
+    this._playTone(880.0, 0.22, 'sine', 0.24, 0.09);
+  };
+
   Aurora.SoundEngine = SoundEngine;
 })(window);

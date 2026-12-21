@@ -441,8 +441,12 @@
 
   ArcticTerrain.prototype.update = function (dt, simTime, storm) {
     this.iceUniforms.uTime.value = simTime;
-    this.iceUniforms.uStorm.value = storm ? storm.tier / 3 : 0;
-    if (storm && storm.tier >= 2) {
+    this.iceUniforms.uStorm.value = storm ? Math.min(1.35, storm.tier / 3.5) : 0;
+    if (storm && storm.tier >= 5) {
+      this.iceUniforms.uAuroraColor.value.setHex(0xff9ce6);
+    } else if (storm && storm.tier === 4) {
+      this.iceUniforms.uAuroraColor.value.setHex(0xe856b8);
+    } else if (storm && storm.tier >= 2) {
       this.iceUniforms.uAuroraColor.value.setHex(storm.tier === 3 ? 0xb55bff : 0x3ef2d6);
     } else {
       this.iceUniforms.uAuroraColor.value.setHex(0x22f2a6);

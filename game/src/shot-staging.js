@@ -1,8 +1,9 @@
 /* ============================================================================
  * AURORA RESCUE — Deterministic Shot Staging (?shot=cover|cockpit|title|victory)
- * Configures real 3D game state, camera, weather, rescue systems (hoist, sonar,
- * flares, forecast, icebreaker), rival, fireworks, and HUD deterministically
- * from URL query parameters for reproducible 1280x720 screenshots.
+ * Configures real 3D game state, camera, weather, all 8 active rescue systems
+ * (hoist, sonar, flares, forecast, icebreaker, FLIR thermal, medevac triage,
+ * supply cache drop), rival, fireworks, and HUD deterministically from URL
+ * query parameters for reproducible 1280x720 screenshots.
  * ========================================================================== */
 (function (global) {
   'use strict';
@@ -58,26 +59,26 @@
     },
 
     _stageTitle: function (game, seed) {
-      seedStageFeats(game, 8);
-      game.feats.records.totalRescued = 64;
+      seedStageFeats(game, 14);
+      game.feats.records.totalRescued = 112;
       game.feats.records.campaignsCompleted = 1;
-      game.feats.records.bestTimes = { '0': 61.4, '1': 70.8, '2': 79.2, '3': 87.5 };
-      game.feats.records.bestGrades = { '0': 'S', '1': 'A', '2': 'S', '3': 'S+' };
+      game.feats.records.bestTimes = { '0': 61.4, '1': 70.8, '2': 79.2, '3': 87.5, '4': 94.1, '5': 103.6 };
+      game.feats.records.bestGrades = { '0': 'S', '1': 'A', '2': 'S', '3': 'S+', '4': 'S', '5': 'A' };
 
-      game.ownedRefits = ['hoist-servo', 'sonar-array', 'deice-boots'];
-      game.loadSortie(4, true); // S-05 Icebreaker Rendezvous
-      game.scene.fog.density = 0.00042;
+      game.ownedRefits = ['flir-gimbal', 'medbay-heater', 'hoist-servo', 'sonar-array'];
+      game.loadSortie(6, true); // S-07 Avalanche Valley (dramatic aurora + lit icebreaker)
+      game.scene.fog.density = 0.00040;
       game.mode = 'title';
       game.cameraMode = 'chase';
       game.simTime = 18.6 + seed * 0.1;
       game.aircraft.setLivery('coast-guard');
 
-      // Heroic seaplane banking gracefully inside the open right-center sky under aurora
+      // Heroic seaplane banking cleanly in the upper-right sky well above the 2-row sortie grid
       var z0 = -575;
       var cx = game.terrain.fjordCenterX(z0);
-      game.plane.pos.set(cx + 26, 76, z0);
-      game.plane.heading = -0.56;
-      game.plane.pitch = 0.07;
+      game.plane.pos.set(cx + 28, 86, z0);
+      game.plane.heading = -0.52;
+      game.plane.pitch = 0.06;
       game.plane.bank = -0.24;
       game.plane.speed = 64;
       game.plane.throttle = 0.85;
@@ -89,138 +90,151 @@
       game.rival.trailLine.visible = false;
 
       // Place lit icebreaker R/V Borealis visibly in the open fjord channel on the right
-      var shipZ = z0 - 165;
-      game.rescue.placeIcebreakerForStage(game.terrain.fjordCenterX(shipZ) + 46, shipZ, 0.22);
+      var shipZ = z0 - 175;
+      game.rescue.placeIcebreakerForStage(game.terrain.fjordCenterX(shipZ) + 52, shipZ, 0.24);
       game.rescue.forecast = Aurora.computeAuroraForecast(game.storm, game.simTime, game.sortie.seed);
 
-      // Camera frames the ENTIRE hero aircraft + lit icebreaker + aurora cleanly on the right
+      // Frame full hero aircraft + lit icebreaker + aurora curtains cleanly right of config card
       game.stagedCamera = {
-        pos: new THREE.Vector3(cx + 6, 80, z0 + 36),
-        lookAt: new THREE.Vector3(cx + 16, 72, z0 - 95)
+        pos: new THREE.Vector3(cx + 5, 86, z0 + 38),
+        lookAt: new THREE.Vector3(cx + 15, 73, z0 - 95)
       };
 
-      game.worldLife.uniforms.uIntensity.value = 1.62;
-      game.worldLife.uniforms.uColorShift.value = 0.56;
+      game.worldLife.uniforms.uIntensity.value = 1.72;
+      game.worldLife.uniforms.uColorShift.value = 0.88;
       game.syncAllOverlays();
       game.stepVisualsOnly(0.016);
       game.freezeStage = true;
     },
 
     _stageCover: function (game, seed) {
-      seedStageFeats(game, 9);
-      game.ownedRefits = ['hoist-servo', 'sonar-array', 'flare-dispenser'];
-      game.loadSortie(4, false); // Sortie 5: Icebreaker Rendezvous (rich emerald+violet aurora + ship)
-      game.scene.fog.density = 0.00044; // Keep fjord walls and horizon crisp & readable
+      seedStageFeats(game, 15);
+      game.ownedRefits = ['flir-gimbal', 'medbay-heater', 'supply-cache-rack', 'hoist-servo', 'sonar-array'];
+      game.loadSortie(4, false); // S-05 Icebreaker Rendezvous (open fjord, rich emerald/violet aurora + ship)
+      game.scene.fog.density = 0.00040; // Crisp fjord walls, moon & aurora horizon
       game.mode = 'flying';
       game.cameraMode = 'chase';
       game.simTime = 44.0 + seed * 0.15;
-      game.sortieTime = 52.4;
-      game.score = 4680;
+      game.sortieTime = 54.2;
+      game.score = 6240;
       game.aircraft.setLivery('coast-guard');
 
       // Mark first 2 beacons rescued so HUD shows 2/4 and Beacon 3 is glowing target ahead
       game.beacons.markRescued(game.beacons.beacons[0], true);
       game.beacons.markRescued(game.beacons.beacons[1], false);
-      var target = game.beacons.beacons[2]; // Drift Lead Station (inside open fjord)
+      var target = game.beacons.beacons[2]; // Drift Lead Station (CRITICAL triage)
 
-      // Place plane at y=48, inside hoist envelope (<90m horiz, <70m alt, <34 m/s),
-      // angled in a 3/4 side-quarter view so the SAR Vermilion hull, gold-orange fuselage
-      // side stripe, hoist cable+basket, red/orange camp, beacon ring, ship, and aurora all pop.
-      var planeZ = target.pos.z + 84;
-      var planeX = target.pos.x - 16;
-      var planePos = new THREE.Vector3(planeX, 48, planeZ);
+      // Hero plane in 3/4 rear-starboard chase view, LARGE & 100% INSIDE FRAME:
+      // 138m behind Beacon 3 so Beacon 3's hollow orange ring sits cleanly ahead-center (no white disc).
+      var planeZ = target.pos.z + 138;
+      var planeX = target.pos.x - 18;
+      var planePos = new THREE.Vector3(planeX, 42, planeZ);
       var aimHdg = Math.atan2(target.pos.x - planePos.x, -(target.pos.z - planePos.z));
 
       game.plane.pos.copy(planePos);
-      game.plane.heading = aimHdg + 0.30;
-      game.plane.pitch = -0.02;
-      game.plane.bank = -0.22;
-      game.plane.speed = 31;
-      game.plane.vsi = -0.4;
+      game.plane.heading = aimHdg + 0.08;
+      game.plane.pitch = -0.04;
+      game.plane.bank = -0.15;
+      game.plane.speed = 32;
+      game.plane.vsi = -0.3;
       game.plane.agl = Math.round(planePos.y - 2.4);
-      game.plane.throttle = 0.58;
+      game.plane.throttle = 0.62;
       game.plane.boosting = false;
-      game.plane.boostEnergy = 0.84;
+      game.plane.boostEnergy = 0.86;
       game.plane.fuel = game.plane.maxFuel * 0.78;
-      game.plane.icing = 10; // Keep red wingtips vivid, not frosted pale
-      game.plane.gustVec.set(6.8, 0.9);
+      game.plane.icing = 12;
+      game.plane.gustVec.set(6.4, 0.8);
       game.plane.propAngle = 1.7;
 
-      // Stage all 5 active v2 rescue systems deterministically without overexposure:
-      // 1) Hoist cable (thicker dark orange) + 2.2x orange rescue basket above camp
-      game.rescue.stageHoistVisual(planePos, target.groundPos, target, 0.36, 4, {
-        basketScale: 2.2,
-        lightIntensity: 0.45,
-        cableRadiusScale: 2.8,
-        cableColor: 0xe85a14,
-        cableGlowColor: 0xff6a1a,
-        cableGlowOpacity: 0.22
-      });
-      // 2) Thin, subtle cyan sonar ring ONLY (discOpacity: 0) + softened beacon pillar behind plane
-      game.rescue.stageSonarVisual(planePos, target, 15.0, {
-        ringColor: 0x10b8e8,
-        ringOpacity: 0.34,
-        discOpacity: 0,
-        ringFlatY: 0.36,
-        beaconFlareOpacity: 0.22,
-        beaconCoreOpacity: 0.12,
-        beaconLightIntensity: 0.70
-      });
-      target.outerRingMat.opacity = 0.80;
-      target.innerRingMat.opacity = 0.58;
-      target.haloMat.opacity = 0.08;
-
-      // Make staged survivor camp tents/parkas larger & saturated red-orange on dark ice pad (no white blob)
-      var campGroup = target.root.children[2];
-      if (campGroup && campGroup.children.length) {
-        if (campGroup.children[0] && campGroup.children[0].material) {
-          campGroup.children[0].material.color.setHex(0x162438);
+      // Grounded survivor camp directly beneath/slightly ahead of the plane for a THIN, VERTICAL hoist
+      // Move Beacon 1's unused camp group cleanly beneath the plane & hide its distant rescued ring
+      var campSource = game.beacons.beacons[0];
+      var hoistCampPos = new THREE.Vector3(planePos.x + 2.5, 0, planePos.z - 6.0);
+      var hoistCampGroup = campSource.root.children[2];
+      campSource.ringGroup.visible = false;
+      campSource.pillarGroup.visible = false;
+      if (hoistCampGroup) {
+        hoistCampGroup.position.set(hoistCampPos.x, 0, hoistCampPos.z);
+        // Dark slate ice pad for contrast; keep tents/figures crisp & readable (NOT bloated blobs)
+        if (hoistCampGroup.children[0] && hoistCampGroup.children[0].material) {
+          hoistCampGroup.children[0].material.color.setHex(0x182b42);
         }
-        for (var ci = 1; ci < campGroup.children.length; ci++) {
-          var cm = campGroup.children[ci];
-          if (cm === target.fireCore) {
-            cm.scale.setScalar(0.7);
-            cm.material.color.setHex(0xff6e18);
+        for (var ci = 1; ci < hoistCampGroup.children.length; ci++) {
+          var cm = hoistCampGroup.children[ci];
+          if (cm === campSource.fireCore) {
+            cm.scale.setScalar(0.85);
+            cm.material.color.setHex(0xff9c38);
           } else {
-            cm.scale.setScalar(2.15);
+            cm.scale.setScalar(1.22);
             if (cm.material && cm.material.color) {
-              cm.material.color.setHex(ci <= 2 ? 0xff3b12 : 0xff5a18);
-              if (cm.material.emissive) cm.material.emissive.setHex(0x6e1400);
+              cm.material.color.setHex(ci <= 2 ? 0xf2521d : 0xff7b29);
+              if (cm.material.emissive) cm.material.emissive.setHex(0x4a1404);
             }
           }
         }
       }
 
-      // 3) One lit illumination flare off to port-left so its glow never washes out plane or camp
-      game.rescue.stageFlareVisual(new THREE.Vector3(target.pos.x - 54, 36, target.pos.z + 10), 5, {
-        spriteScale: 10,
-        spriteOpacity: 0.55,
-        lightIntensity: 0.85
+      // 1) THIN, VERTICAL steel hoist cable + crisp rescue basket mid-lowering right above camp tents
+      game.rescue.stageHoistVisual(planePos, hoistCampPos, target, 0.46, 4, {
+        basketScale: 1.32,
+        lightIntensity: 0.75,
+        cableRadiusScale: 0.85,
+        cableColor: 0xeaf6ff,
+        cableGlowColor: 0x58ffd0,
+        cableGlowOpacity: 0.24
       });
-      // 4) Icebreaker R/V Borealis clearly visible ahead-starboard in the open fjord channel
-      var shipZ = target.pos.z - 95;
-      game.rescue.placeIcebreakerForStage(game.terrain.fjordCenterX(shipZ) + 32, shipZ, 0.44);
-      game.rescue.shipLight.intensity = 2.8;
+
+      // 2) Crisp thin cyan Sonar ring (no white disc) + clean hollow Beacon 3 ring ahead
+      game.rescue.stageSonarVisual(planePos, target, 24.0, {
+        ringColor: 0x22d6ff,
+        ringOpacity: 0.42,
+        discOpacity: 0,
+        ringFlatY: 0.28,
+        beaconFlareOpacity: 0.28,
+        beaconCoreOpacity: 0.14,
+        beaconLightIntensity: 0.75
+      });
+      target.outerRingMat.opacity = 0.86;
+      target.innerRingMat.opacity = 0.62;
+      target.haloMat.opacity = 0.05; // Keeps ring center crisp & hollow (zero white blowout!)
+
+      // 3) One lit Illumination Flare off to upper-left-mid so it reads warmly without glare
+      game.rescue.stageFlareVisual(new THREE.Vector3(target.pos.x - 62, 50, target.pos.z + 28), 5, {
+        spriteScale: 11,
+        spriteOpacity: 0.62,
+        lightIntensity: 0.90
+      });
+
+      // 4) Icebreaker R/V Borealis FULLY IN FRAME lower-right (ahead-right, above minimap)
+      var shipZ = target.pos.z - 28;
+      game.rescue.placeIcebreakerForStage(target.pos.x + 68, shipZ, 0.32);
+      game.rescue.shipLight.intensity = 2.6;
       game.rescue.ship.distToPlane = Math.round(planePos.distanceTo(game.rescue.ship.pos));
-      // 5) Aurora Forecast in dramatic SUBSTORM PEAK phase
+
+      // 5) Aurora Forecast in active SUBSTORM PEAK phase
       game.rescue.forecast = Aurora.computeAuroraForecast(game.storm, 48.0, game.sortie.seed);
 
-      // Small translucent cyan ghost rival plane ahead-right in distance
+      // 6-8) Medevac v3 systems lit in HUD + visible falling parachute Supply Cache crate ahead-right
+      game.medevac.stageThermalVisual(true, 2, target.def.name, Math.round(planePos.distanceTo(target.groundPos)), game.beacons, game.storm, { hudOnly: true });
+      game.medevac.stageTriageCabin(target, 4, 2, 84);
+      game.medevac.stageCacheVisual(new THREE.Vector3(target.pos.x + 28, 30, target.pos.z + 36), 3);
+
+      // Translucent cyan ghost rival plane ahead-right in distance
       game.rival.setTier('veteran');
       game.rival.placeForStage(
-        new THREE.Vector3(target.pos.x + 72, target.pos.y + 4, target.pos.z - 80),
-        aimHdg - 0.06,
+        new THREE.Vector3(target.pos.x + 66, target.pos.y + 8, target.pos.z - 88),
+        aimHdg - 0.05,
         0.02,
-        -0.12
+        -0.10
       );
-      game.rivalDelta = -2.1;
+      game.rivalDelta = -2.4;
 
       // Seed twin contrails behind hero aircraft
-      for (var k = 12; k >= 0; k--) {
+      for (var k = 10; k >= 0; k--) {
         game.plane.pos.set(
-          planePos.x - Math.sin(game.plane.heading) * k * 4.4,
-          planePos.y - k * 0.12,
-          planePos.z + Math.cos(game.plane.heading) * k * 4.4
+          planePos.x - Math.sin(game.plane.heading) * k * 4.2,
+          planePos.y - k * 0.10,
+          planePos.z + Math.cos(game.plane.heading) * k * 4.2
         );
         game.aircraft.syncFromPhysics(game.plane, game.simTime - k * 0.06, game.getRefitStats(), true);
         game.effects.update(0.04, game.simTime - k * 0.06, game.plane.pos, Aurora.STORMS[1], game.plane, game.aircraft.root, game.beacons);
@@ -228,69 +242,86 @@
       game.plane.pos.copy(planePos);
       game.aircraft.syncFromPhysics(game.plane, game.simTime, game.getRefitStats(), true);
 
-      // Tone down searchlight cone & local fill lights in cover staging so SAR Vermilion livery stays rich
-      game.aircraft.beamMat.opacity = 0.08;
-      game.aircraft.searchPoolLight.intensity = 0.45;
-      game.aircraft.heroFill.intensity = 0.36;
+      // Angle searchlight cone downward onto the survivor camp tents beneath/ahead of nose
+      game.aircraft.searchCone.rotation.x = -0.52;
+      game.aircraft.beamMat.opacity = 0.22;
+      game.aircraft.searchPoolLight.intensity = 0.85;
+      game.aircraft.heroFill.intensity = 0.42;
 
-      // 3/4 starboard side-quarter chase camera: fuselage side stripe + vermilion hull read clearly,
-      // thick orange cable & 2.2x basket descend to saturated red/orange camp, beacon & aurora behind
+      // Balanced 3/4 rear-starboard chase camera:
+      // Plane is LARGE & 100% inside frame (tail + wings clear of left HUD), vertical hoist cable +
+      // basket + tents below, hollow beacon ring ahead-center, icebreaker fully framed lower-right,
+      // moon + emerald-violet aurora curtains strong overhead.
       var camBack = new THREE.Vector3(
-        planePos.x - Math.sin(aimHdg) * 23.5 + Math.cos(aimHdg) * 11.0,
-        planePos.y + 2.4,
-        planePos.z + Math.cos(aimHdg) * 23.5 + Math.sin(aimHdg) * 11.0
+        planePos.x - Math.sin(aimHdg) * 30.5 + Math.cos(aimHdg) * 10.5,
+        planePos.y + 6.2,
+        planePos.z + Math.cos(aimHdg) * 30.5 + Math.sin(aimHdg) * 10.5
       );
       var lookTgt = new THREE.Vector3(
-        target.pos.x - 10,
-        41,
-        target.pos.z - 40
+        target.pos.x - 4,
+        36,
+        target.pos.z - 18
       );
       game.stagedCamera = { pos: camBack, lookAt: lookTgt };
 
-      game.worldLife.uniforms.uIntensity.value = 1.48;
-      game.worldLife.uniforms.uColorShift.value = 0.56;
+      game.worldLife.uniforms.uIntensity.value = 1.65;
+      game.worldLife.uniforms.uColorShift.value = 0.62;
       game.syncAllOverlays();
       game.stepVisualsOnly(0.016);
       game.freezeStage = true;
     },
 
     _stageCockpit: function (game, seed) {
-      seedStageFeats(game, 13);
-      game.ownedRefits = ['deice-boots', 'storm-gyro', 'sonar-array', 'flare-dispenser'];
-      game.loadSortie(5, false); // Sortie 6: Aurora Crown (Storm Tier 4!)
+      seedStageFeats(game, 19);
+      game.ownedRefits = ['flir-gimbal', 'medbay-heater', 'deice-boots', 'storm-gyro', 'sonar-array'];
+      game.loadSortie(7, false); // Sortie 8: Polar Dawn Medevac (Storm Tier 5 Polar Vortex Collapse!)
       game.mode = 'flying';
       game.cameraMode = 'cockpit';
       game.simTime = 47.4 + seed * 0.15;
-      game.sortieTime = 62.5;
-      game.score = 8420;
+      game.sortieTime = 68.5;
+      game.score = 11840;
 
       game.beacons.markRescued(game.beacons.beacons[0], true);
-      var target = game.beacons.beacons[1]; // Substorm Shelf 4 (inside open fjord)
+      var target = game.beacons.beacons[1]; // Dawn Edge Icefield (CRITICAL)
 
-      var planeZ = target.pos.z + 210;
+      var planeZ = target.pos.z + 220;
       var planeX = game.terrain.fjordCenterX(planeZ) + 18;
-      var planePos = new THREE.Vector3(planeX, target.pos.y - 3, planeZ);
+      var planePos = new THREE.Vector3(planeX, target.pos.y - 4, planeZ);
       var aimHdg = Math.atan2(target.pos.x - planePos.x, -(target.pos.z - planePos.z));
 
       game.plane.pos.copy(planePos);
       game.plane.heading = aimHdg;
       game.plane.pitch = 0.06;
-      game.plane.bank = 0.14;
-      game.plane.speed = 63;
-      game.plane.vsi = 1.9;
+      game.plane.bank = 0.13;
+      game.plane.speed = 64;
+      game.plane.vsi = 1.8;
       game.plane.agl = Math.round(planePos.y - 2.4);
-      game.plane.throttle = 0.86;
+      game.plane.throttle = 0.88;
       game.plane.boosting = false;
-      game.plane.boostEnergy = 0.84;
-      game.plane.fuel = game.plane.maxFuel * 0.64;
-      game.plane.icing = 54;
-      game.plane.gustVec.set(-13.4, 1.8);
+      game.plane.boostEnergy = 0.82;
+      game.plane.fuel = game.plane.maxFuel * 0.62;
+      game.plane.icing = 56;
+      game.plane.gustVec.set(-15.6, 2.1);
 
-      // Active Sonar lock + Forecast + Aboard + Flares visible on IFR cockpit HUD strip
-      game.rescue.hoist.aboardCount = 5;
+      // Active Sonar lock (ring placed cleanly below eye-line so it never slices across windshield) +
+      // Forecast + FLIR Thermal + Triage/Cabin + Cache visible on IFR cockpit HUD strip
+      game.rescue.hoist.aboardCount = 6;
       game.rescue.flares.remaining = 4;
-      game.rescue.stageSonarVisual(planePos, target, 68);
+      game.rescue.stageSonarVisual(planePos, target, 42, {
+        ringColor: 0x22e0ff,
+        ringOpacity: 0.30,
+        discOpacity: 0,
+        ringFlatY: 0.18,
+        beaconFlareOpacity: 0.72,
+        beaconCoreOpacity: 0.48,
+        beaconLightIntensity: 2.0
+      });
+      game.rescue.sonarGroup.position.y = planePos.y - 30;
       game.rescue.forecast = Aurora.computeAuroraForecast(game.storm, 46.0, game.sortie.seed);
+
+      game.medevac.stageThermalVisual(true, 3, target.def.name, Math.round(planePos.distanceTo(target.groundPos)), game.beacons, game.storm, { skipCssFilter: true });
+      game.medevac.stageTriageCabin(target, 6, 3, 78);
+      game.medevac.caches.remaining = 3;
 
       game.rival.setTier('legend');
       game.rival.placeForStage(
@@ -299,16 +330,16 @@
         0.04,
         0.16
       );
-      game.rivalDelta = -1.2;
+      game.rivalDelta = -1.4;
 
-      // Dramatic forked storm lightning flashing over the right-hand fjord ridge beside the flare
+      // Dramatic forked storm lightning flashing over the right-hand fjord ridge beside the aurora corona
       game.worldLife.triggerLightningAt(target.pos.x + 88, target.pos.z - 120, 42 + seed);
-      game.worldLife.lightningFlash = 0.68;
+      game.worldLife.lightningFlash = 0.62;
       game.worldLife.boltMat.opacity = 1.0;
-      game.worldLife.boltGlowMat.opacity = 0.95;
-      game.worldLife.boltLight.intensity = 3.2;
-      game.worldLife.uniforms.uIntensity.value = 2.05;
-      game.worldLife.uniforms.uColorShift.value = 1.32;
+      game.worldLife.boltGlowMat.opacity = 0.92;
+      game.worldLife.boltLight.intensity = 3.0;
+      game.worldLife.uniforms.uIntensity.value = 2.35;
+      game.worldLife.uniforms.uColorShift.value = 1.82;
 
       for (var i = 0; i < 6; i++) {
         game.effects.update(0.05, game.simTime + i * 0.05, game.plane.pos, game.storm, game.plane, game.aircraft.root, game.beacons);
@@ -317,16 +348,24 @@
       game.stagedCamera = null; // Real cockpit camera
       game.syncAllOverlays();
       game.stepVisualsOnly(0.016);
-      game.worldLife.lightningFlash = 0.65;
+      game.worldLife.lightningFlash = 0.58;
       game.worldLife.boltMat.opacity = 1.0;
-      game.worldLife.boltGlowMat.opacity = 0.95;
+      game.worldLife.boltGlowMat.opacity = 0.92;
       game.freezeStage = true;
     },
 
     _stageVictory: function (game, seed) {
-      seedStageFeats(game, 18);
-      game.ownedRefits = ['hoist-servo', 'sonar-array', 'flare-dispenser', 'deice-boots', 'titanium-floats'];
-      game.loadSortie(5, false); // Sortie 6: Citadel North Field ice runway!
+      seedStageFeats(game, 24);
+      game.ownedRefits = [
+        'flir-gimbal',
+        'medbay-heater',
+        'supply-cache-rack',
+        'hoist-servo',
+        'sonar-array',
+        'deice-boots',
+        'titanium-floats'
+      ];
+      game.loadSortie(7, false); // Sortie 8: Polar Dawn Sanctuary ice runway finale!
       game.mode = 'victory';
       game.cameraMode = 'chase';
       game.simTime = 64.0 + seed * 0.1;
@@ -346,7 +385,7 @@
       game.plane.throttle = 0.2;
       game.plane.boosting = false;
       game.plane.icing = 4;
-      game.plane.fuel = game.plane.maxFuel * 0.58;
+      game.plane.fuel = game.plane.maxFuel * 0.56;
       game.plane.onRunway = true;
       game.plane.landed = true;
       game.aircraft.syncFromPhysics(game.plane, game.simTime, game.getRefitStats(), true);
@@ -354,13 +393,13 @@
       game.rival.root.visible = false;
       game.rival.trailLine.visible = false;
 
-      // Crisp starburst celebration fireworks & rescue flares over the ice runway sky
+      // Crisp starburst celebration fireworks over Polar Dawn Sanctuary ice runway
       game.effects.clearFireworks();
       var bursts = [
         { pos: new THREE.Vector3(rw.x - 36, 42, rw.z - 52), col: 0x2cffb2, n: 90, s: 101 },
         { pos: new THREE.Vector3(rw.x - 8,  56, rw.z - 84), col: 0xffc83d, n: 95, s: 202 },
         { pos: new THREE.Vector3(rw.x - 62, 34, rw.z - 36), col: 0xff6b2e, n: 80, s: 303 },
-        { pos: new THREE.Vector3(rw.x + 14, 46, rw.z - 62), col: 0xf06eff, n: 85, s: 404 }
+        { pos: new THREE.Vector3(rw.x + 14, 46, rw.z - 62), col: 0xf47aff, n: 85, s: 404 }
       ];
       for (var b = 0; b < bursts.length; b++) {
         game.effects.spawnFireworkBurst(bursts[b].pos, bursts[b].col, bursts[b].n, bursts[b].s);
@@ -369,40 +408,43 @@
         game.effects.update(0.044, game.simTime + step * 0.044, game.plane.pos, Aurora.STORMS[0], game.plane, game.aircraft.root, game.beacons);
       }
 
-      // Frame full hero seaplane + blue/green runway lights + fireworks in LEFT half while Rescue Report sits cleanly RIGHT
+      // Frame full hero seaplane + runway lights + fireworks LEFT while Rescue Report docks RIGHT
       game.stagedCamera = {
         pos: new THREE.Vector3(rw.x - 21, 10.5, rw.z + 58),
         lookAt: new THREE.Vector3(rw.x + 16, 15.0, rw.z - 30)
       };
 
       game.lastSummary = {
-        sortieId: 5,
-        stormTier: 4,
-        sortieName: 'Full Polar Campaign Complete (S-01 — S-06)',
+        sortieId: 7,
+        stormTier: 5,
+        sortieName: 'Full Polar Campaign Complete (S-01 — S-08)',
         runwayName: rw.name,
         grade: 'S+',
-        score: 24860,
-        time: 468.2,
-        parTime: 518.0,
-        beaconsHit: 24,
-        totalBeacons: 24,
-        survivorsRescued: 108,
-        hoistedAboard: 16,
-        sonarLocks: 11,
-        flareGuided: 7,
-        shipRefuels: 3,
-        bullseyes: 18,
-        rivalDelta: -16.8,
+        score: 36480,
+        time: 642.5,
+        parTime: 760.0,
+        beaconsHit: 32,
+        totalBeacons: 32,
+        survivorsRescued: 155,
+        hoistedAboard: 24,
+        criticalStabilized: 11,
+        thermalRescues: 14,
+        cachesDelivered: 9,
+        sonarLocks: 15,
+        flareGuided: 10,
+        shipRefuels: 4,
+        bullseyes: 24,
+        rivalDelta: -21.6,
         rivalName: 'Nordic Ace',
-        touchdownSink: 1.9,
-        fuelPct: 58,
+        touchdownSink: 1.8,
+        fuelPct: 56,
         newRecord: true,
         campaignComplete: true,
-        earnedFeats: ['FULL_CAMPAIGN', 'CROWN_SURVIVOR', 'ALL_24_BEACONS', 'FIRST_HOIST', 'SONAR_HUNTER', 'SHIP_REFUEL']
+        earnedFeats: ['FULL_CAMPAIGN', 'VORTEX_CONQUEROR', 'ALL_32_BEACONS', 'THERMAL_LOCK', 'CRITICAL_TRIAGE', 'CACHE_DELIVERY']
       };
 
-      game.worldLife.uniforms.uIntensity.value = 1.75;
-      game.worldLife.uniforms.uColorShift.value = 1.18;
+      game.worldLife.uniforms.uIntensity.value = 1.95;
+      game.worldLife.uniforms.uColorShift.value = 1.72;
       game.syncAllOverlays();
       game.stepVisualsOnly(0.016);
       game.freezeStage = true;

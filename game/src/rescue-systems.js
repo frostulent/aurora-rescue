@@ -1,6 +1,7 @@
 /* ============================================================================
- * AURORA RESCUE (极光夜航) — Active Arctic Rescue Systems Module (v2.0.0)
- * Loaded immediately after manifest.js. Implements five live SAR subsystems:
+ * AURORA RESCUE (极光夜航) — Active Arctic Rescue Systems Module (v3.0.0)
+ * Loaded immediately after manifest.js (paired with medevac-systems.js for 8
+ * active SAR systems). Implements five live SAR subsystems:
  *
  *   1. RESCUE HOIST (Key H)       — Lower winch cable + illuminated rescue
  *      basket when low & slow over a survivor camp; hoists survivors aboard

@@ -1,8 +1,8 @@
 /* ============================================================================
  * AURORA RESCUE (极光夜航) — Main Game Orchestrator, Cameras, Input & UI Flow
- * Ties together Three.js r128 rendering, 6-DOF flight, 6 sorties, 24 beacons,
- * 12 refits (7/8/9), 18 feats, 4 aurora storms, rescue hoist/sonar/flares,
- * aurora forecast, icebreaker rendezvous, ghost rival, audio & shot staging.
+ * Ties together Three.js r128 rendering, 6-DOF flight, 8 sorties, 32 beacons,
+ * 16 refits (7/8/9), 24 feats, 5 aurora storms, hoist/sonar/flares/forecast/
+ * icebreaker, FLIR thermal camera (V), medevac triage & supply cache drop (B).
  * ========================================================================== */
 (function (global) {
   'use strict';
@@ -38,6 +38,7 @@
 
     this.stagedCamera = null;
     this.freezeStage = false;
+    if (this.aircraft && this.aircraft.searchCone) this.aircraft.searchCone.rotation.x = 0;
     this.fireworkTimer = 0;
 
     // Restore persisted user preferences
@@ -73,7 +74,11 @@
       totalHoistedAboard: 0,
       totalSonarLocks: 0,
       totalFlareGuided: 0,
-      totalShipRefuels: 0
+      totalShipRefuels: 0,
+      totalThermalRescues: 0,
+      totalCriticalRescued: 0,
+      totalCriticalStabilized: 0,
+      totalCachesDelivered: 0
     };
   };
 
@@ -128,6 +133,7 @@
     this.aircraft = new Aurora.RescueAircraft(this.scene);
     this.beacons = new Aurora.BeaconManager(this.scene);
     this.rescue = new Aurora.RescueSystems(this.scene);
+    this.medevac = new Aurora.MedevacSystems(this.scene, this.canvas3d);
     this.rival = new Aurora.GhostRival(this.scene);
     this.effects = new Aurora.EffectsSystem(this.scene);
     this.hud = new Aurora.HudRenderer(this.canvasHud);
@@ -185,6 +191,23 @@
         } else {
           self.showBanner('FLARES DEPLETED', fRes.hint, '#ff9852');
         }
+      } else if (code === 'KeyV' && self.mode === 'flying') {
+        var tRes = self.medevac.toggleThermal(self.plane, self.beacons, self.getRefitStats(), self.storm);
+        self.sound.playThermalToggle(tRes.active);
+        if (tRes.active) {
+          self.showBanner('FLIR THERMAL CAMERA ACTIVE', self.medevac.getThermalBannerReadout(), '#ffe066');
+        } else {
+          self.showBanner('FLIR THERMAL CAMERA OFF', 'Standard polar optics restored · press V anytime', '#86cbe8');
+        }
+      } else if (code === 'KeyB' && self.mode === 'flying') {
+        var cRes = self.medevac.dropSupplyCache(self.plane, self.terrain, self.getRefitStats());
+        if (cRes.ok) {
+          self.sound.playCacheDrop();
+          self.showBanner('SUPPLY CACHE DEPLOYED',
+            cRes.remaining + ' caches remaining · parachute crate drifting toward ice', '#66f2ff');
+        } else {
+          self.showBanner('SUPPLY CACHES DEPLETED', cRes.hint, '#ff9852');
+        }
       } else if (code === 'KeyP' && (self.mode === 'flying' || self.mode === 'paused')) {
         self.mode = self.mode === 'flying' ? 'paused' : 'flying';
         self.syncAllOverlays();
@@ -239,6 +262,7 @@
     this.terrain.build(this.sortie);
     this.beacons.setupSortie(this.sortie, this.terrain);
     this.rescue.resetSortie(this.sortie, this.terrain, this.getRefitStats(), this.simTime);
+    this.medevac.resetSortie(this.sortie, this.beacons, this.getRefitStats(), this.storm);
     this.rival.setupSortie(this.sortie, this.feats.records.rivalTier);
     this.effects.clearTrails();
     this.effects.clearChutes();
@@ -252,6 +276,7 @@
     this.banner = null;
     this.stagedCamera = null;
     this.freezeStage = false;
+    if (this.aircraft && this.aircraft.searchCone) this.aircraft.searchCone.rotation.x = 0;
 
     if (!preserveTitlePose) {
       this.aircraft.syncFromPhysics(this.plane, this.simTime, this.getRefitStats(), true);
@@ -373,11 +398,19 @@
     this.campaignStats.totalSonarLocks += this.rescue.sonar.locksCount;
     this.campaignStats.totalFlareGuided += this.rescue.flares.guidedDrops;
     this.campaignStats.totalShipRefuels += this.rescue.ship.refuelsCount;
+    this.campaignStats.totalThermalRescues += this.medevac.thermal.thermalRescues;
+    this.campaignStats.totalCriticalRescued += this.medevac.triage.criticalRescued;
+    var sortieCritStab = Math.max(
+      this.medevac.triage.criticalStabilized,
+      Math.round(this.medevac.triage.criticalAboard * (this.medevac.triage.stabilizedPct / 100))
+    );
+    this.campaignStats.totalCriticalStabilized += sortieCritStab;
+    this.campaignStats.totalCachesDelivered += this.medevac.caches.deliveredCount;
 
     var summary = this.feats.onSortieComplete({
       sortieId: this.sortieIndex,
       stormTier: this.storm.tier,
-      sortieName: isFinalCampaign ? 'Full Polar Campaign Complete' : (this.sortie.code + ' · ' + this.sortie.name),
+      sortieName: isFinalCampaign ? 'Full Polar Campaign Complete (S-01 — S-08)' : (this.sortie.code + ' · ' + this.sortie.name),
       runwayName: this.sortie.runway.name,
       score: Math.round(isFinalCampaign ? this.campaignStats.totalScore : this.score),
       time: isFinalCampaign ? this.campaignStats.totalTime : this.sortieTime,
@@ -386,6 +419,9 @@
       totalBeacons: isFinalCampaign ? campaignTotalBeacons : this.sortie.beacons.length,
       survivorsRescued: isFinalCampaign ? this.campaignStats.totalSurvivors : survivors,
       hoistedAboard: isFinalCampaign ? this.campaignStats.totalHoistedAboard : this.rescue.hoist.aboardCount,
+      criticalStabilized: isFinalCampaign ? this.campaignStats.totalCriticalStabilized : sortieCritStab,
+      thermalRescues: isFinalCampaign ? this.campaignStats.totalThermalRescues : this.medevac.thermal.thermalRescues,
+      cachesDelivered: isFinalCampaign ? this.campaignStats.totalCachesDelivered : this.medevac.caches.deliveredCount,
       sonarLocks: isFinalCampaign ? this.campaignStats.totalSonarLocks : this.rescue.sonar.locksCount,
       flareGuided: isFinalCampaign ? this.campaignStats.totalFlareGuided : this.rescue.flares.guidedDrops,
       shipRefuels: isFinalCampaign ? this.campaignStats.totalShipRefuels : this.rescue.ship.refuelsCount,
@@ -510,6 +546,7 @@
       storm: this.storm,
       beacons: this.beacons,
       rescue: this.rescue,
+      medevac: this.medevac,
       rival: this.rival,
       rivalDelta: this.rivalDelta,
       terrain: this.terrain,
@@ -560,7 +597,8 @@
       for (var re = 0; re < rEvents.length; re++) {
         var ev = rEvents[re];
         if (ev.type === 'hoist-complete') {
-          var hPts = Math.round(950 * mods.scoreMult);
+          var hMed = this.medevac.onCampRescued(ev.beacon, mods, true);
+          var hPts = Math.round(950 * mods.scoreMult) + hMed.triageBonus + hMed.thermalBonus;
           this.score += hPts;
           this.plane.addFuel(14 + mods.dropRefuelBonus);
           this.rival.recordBeaconSplit(ev.index, this.sortieTime);
@@ -569,14 +607,17 @@
             beaconId: ev.beacon.def.id,
             survivors: ev.survivors,
             sonarLocked: ev.sonarLocked,
-            flareGuided: this.rescue.isFlareNear(ev.beacon.pos, 220)
+            flareGuided: this.rescue.isFlareNear(ev.beacon.pos, 220),
+            thermalGuided: hMed.thermalGuided,
+            isCritical: hMed.isCritical
           });
           var hDone = this.beacons.allCleared();
           this.showBanner(
-            'HOIST EXTRACTION · ' + ev.name.toUpperCase(),
-            '+' + hPts + ' PTS · ABOARD +' + ev.survivors + ' (' + this.rescue.hoist.aboardCount + ' ABOARD)' +
+            'HOIST EXTRACTION · ' + ev.name.toUpperCase() + (hMed.isCritical ? ' [CRITICAL]' : ''),
+            '+' + hPts + ' PTS · ABOARD +' + ev.survivors +
+            (hMed.thermalGuided ? ' · THERMAL-GUIDED' : '') +
             (hDone ? ' · LAND AT ICE RUNWAY!' : ''),
-            '#38ffba'
+            hMed.isCritical ? '#ff7b8a' : '#38ffba'
           );
         } else if (ev.type === 'hoist-abort') {
           this.showBanner('HOIST CABLE DETACHED', 'Stay low & slow over camp until winch completes', '#ff8c4a');
@@ -590,6 +631,28 @@
         }
       }
 
+      // Update medevac systems (FLIR Thermal Camera, Medevac Triage, Supply Cache Drops)
+      var mEvents = this.medevac.update(dt, this.simTime, this.plane, this.terrain, this.beacons, mods, true);
+      for (var me = 0; me < mEvents.length; me++) {
+        var mev = mEvents[me];
+        if (mev.type === 'cache-delivered') {
+          var cPts = Math.round(320 * mods.scoreMult);
+          this.score += cPts;
+          this.plane.addFuel(10);
+          this.sortieTime = Math.max(0, this.sortieTime - 3.0);
+          this.sound.playCacheDelivered();
+          this.feats.onCacheDelivered();
+          this.showBanner('SUPPLY CACHE DELIVERED · ' + mev.name.toUpperCase(),
+            'CAMP SUPPLIED · +' + cPts + ' PTS · +10% FUEL · -3.0s TIME CREDIT', '#58ffd0');
+        } else if (mev.type === 'cache-missed') {
+          this.showBanner('SUPPLY CACHE SPLASHED', 'Drop closer over an uncleared survivor camp (Key B)', '#ffad58');
+        } else if (mev.type === 'cabin-stabilized') {
+          this.feats.onCabinStabilized();
+          this.showBanner('CABIN MEDBAY STABILIZED 100%',
+            mev.aboard + ' survivors stabilized (' + mev.critical + ' critical)', '#46ffbe');
+        }
+      }
+
       // Check rescue beacons
       var hit = this.beacons.update(dt, this.simTime, this.plane.pos, prevPos, mods);
       if (hit) {
@@ -597,8 +660,9 @@
         var flareGuided = this.rescue.isFlareNear(hit.beacon.pos, 220);
         if (flareGuided) this.rescue.flares.guidedDrops++;
         var flareBonus = flareGuided ? 220 : 0;
+        var medRes = this.medevac.onCampRescued(hit.beacon, mods, false);
         var basePts = hit.bullseye ? 850 : 500;
-        var pts = Math.round((basePts + boostBonus + flareBonus) * mods.scoreMult);
+        var pts = Math.round((basePts + boostBonus + flareBonus) * mods.scoreMult) + medRes.triageBonus + medRes.thermalBonus;
         this.score += pts;
         this.plane.addFuel(12 + mods.dropRefuelBonus);
         this.rival.recordBeaconSplit(hit.index, this.sortieTime);
@@ -611,16 +675,20 @@
           cameraMode: this.cameraMode,
           survivors: hit.survivors,
           sonarLocked: !!hit.beacon.sonarLocked,
-          flareGuided: flareGuided
+          flareGuided: flareGuided,
+          thermalGuided: medRes.thermalGuided,
+          isCritical: medRes.isCritical
         });
 
         var splitTag = 'RIVAL ' + this.rival.lastSplitLabel;
         var allDone = this.beacons.allCleared();
+        var bonusTag = (flareGuided ? ' · FLARE' : '') + (medRes.thermalGuided ? ' · THERMAL' : '') +
+          (medRes.isCritical ? ' · CRITICAL TRIAGE' : '');
         this.showBanner(
           (hit.bullseye ? 'BULLSEYE DROP · ' : 'SUPPLIES DELIVERED · ') + hit.name.toUpperCase(),
-          '+' + pts + ' PTS · ' + hit.survivors + ' SURVIVORS SAFE' + (flareGuided ? ' · FLARE-GUIDED!' : '') +
+          '+' + pts + ' PTS · ' + hit.survivors + ' SAFE' + bonusTag +
           ' · ' + splitTag + (allDone ? ' · LAND AT ICE RUNWAY!' : ''),
-          hit.bullseye ? '#ffd95e' : '#35ffba'
+          medRes.isCritical ? '#ff7b8a' : (hit.bullseye ? '#ffd95e' : '#35ffba')
         );
       }
 
@@ -654,6 +722,7 @@
     } else {
       this.beacons.update(dt, this.simTime, null, null, mods);
       this.rescue.update(dt, this.simTime, this.plane, this.storm, this.sortie, this.terrain, this.beacons, mods, false);
+      this.medevac.update(dt, this.simTime, this.plane, this.terrain, this.beacons, mods, false);
     }
 
     this.sound.update(dt, this.mode, this.plane, this.storm, this.beacons.getActiveBeacon());
@@ -730,8 +799,8 @@
     var titleForecast = Aurora.computeAuroraForecast(this.storm, this.simTime, this.sortie.seed);
     var refPreview = '<div class="sec-label">HANGAR REFITS (' + Aurora.REFITS.length + ') &amp; FEATS (' + unlocked + '/' + Aurora.FEATS.length + ')</div>' +
       '<div class="mini-chips">' +
-      '<span class="chip">Hoist Servo</span><span class="chip">Sonar Array</span><span class="chip">Flare Dispenser</span>' +
-      '<span class="chip">De-Ice Boots</span><span class="chip">Aux Tanks</span><span class="chip">Storm Gyro</span>' +
+      '<span class="chip">FLIR Gimbal</span><span class="chip">Medbay Heater</span><span class="chip">Cache Rack</span>' +
+      '<span class="chip">Hoist Servo</span><span class="chip">Sonar Array</span><span class="chip">Flare Rack</span>' +
       '<span class="chip accent-chip">3 Choices Between Sorties (7/8/9)</span></div>' +
       '<div class="forecast-line" style="border-color:' + titleForecast.color + '55;color:' + titleForecast.color + '">' +
         titleForecast.titleLine +
@@ -739,14 +808,14 @@
       '<div class="records-row">' +
         '<span>RESCUED: <b>' + (rec.totalRescued || 0) + '</b></span>' +
         '<span>CAMPAIGNS: <b>' + (rec.campaignsCompleted || 0) + '</b></span>' +
-        '<span>KEYS: <b>WASD/ARROWS · SHIFT/CTRL · SPACE · H HOIST · F SONAR · G FLARE · C CAM</b></span>' +
+        '<span>KEYS: <b>WASD · SHIFT/CTRL · SPACE · H HOIST · F SONAR · G FLARE · V FLIR · B CACHE · C CAM</b></span>' +
       '</div>';
 
     configCol.innerHTML = livHtml + rivHtml + refPreview;
     mid.appendChild(configCol);
     wrap.appendChild(mid);
 
-    // Bottom Row: 6 Interactive Sortie Cards (Leg-Select Practice)
+    // Bottom Grid: 8 Interactive Sortie Cards (2 rows of 4, Leg-Select Practice)
     var cards = document.createElement('div');
     cards.className = 'sortie-grid';
     for (var i = 0; i < Aurora.SORTIES.length; i++) {
@@ -799,7 +868,8 @@
     var s = this.sortie;
     var st = this.storm;
     var beaconsList = s.beacons.map(function (b, idx) {
-      return '<li><b>#' + (idx + 1) + ' ' + b.name + '</b> — ' + b.survivors + ' survivors (Alt ' + b.y + 'm)</li>';
+      var tri = Aurora.computeBeaconTriage(s.id, idx);
+      return '<li><b>#' + (idx + 1) + ' ' + b.name + '</b> <span style="color:' + tri.color + '">[' + tri.label + ']</span> — ' + b.survivors + ' survivors (' + b.y + 'm)</li>';
     }).join('');
 
     var card = document.createElement('div');
@@ -809,11 +879,11 @@
       '<h2>' + s.code + ': ' + s.name + '</h2>' +
       '<p class="modal-desc">' + s.briefing + '</p>' +
       '<div class="brief-cols">' +
-        '<div><div class="sec-label">4 RESCUE BEACONS</div><ul class="brief-list">' + beaconsList + '</ul></div>' +
-        '<div><div class="sec-label">WEATHER, SHIP &amp; SYSTEMS</div>' +
+        '<div><div class="sec-label">4 RESCUE BEACONS &amp; TRIAGE</div><ul class="brief-list">' + beaconsList + '</ul></div>' +
+        '<div><div class="sec-label">WEATHER, SHIP &amp; 8 SYSTEMS</div>' +
           '<p class="brief-note">' + st.description + '</p>' +
           '<p class="brief-note"><b>Icebreaker:</b> ' + this.rescue.ship.name + ' (fly low &amp; slow to refuel + de-ice)</p>' +
-          '<p class="brief-note"><b>Runway:</b> ' + s.runway.name + ' (' + s.length + 'm North) · <b>Keys:</b> H Hoist · F Sonar · G Flares</p>' +
+          '<p class="brief-note"><b>Runway:</b> ' + s.runway.name + ' (' + s.length + 'm North) · <b>Keys:</b> H Hoist · F Sonar · G Flare · V FLIR · B Cache</p>' +
           '<p class="brief-note"><b>Ghost Rival:</b> ' + this.rival.tier.name + ' (Par ' + Aurora.formatTime(s.parTime) + ')</p>' +
         '</div>' +
       '</div>' +
@@ -870,7 +940,7 @@
     card.innerHTML =
       '<div class="eyebrow">FLIGHT PAUSED</div>' +
       '<h2>' + this.sortie.code + ' · ' + this.sortie.name + '</h2>' +
-      '<p class="modal-desc">Arrows/WASD Pitch &amp; Roll · Shift/Ctrl Throttle · Space Boost/De-Ice · H Rescue Hoist · F Sonar Ping · G Flare · C Camera · M Mouse · I Invert</p>' +
+      '<p class="modal-desc">Arrows/WASD Pitch &amp; Roll · Shift/Ctrl Throttle · Space Boost/De-Ice · H Hoist · F Sonar · G Flare · V FLIR Thermal · B Supply Cache · C Camera · M Mouse · I Invert</p>' +
       '<div class="modal-actions">' +
         '<button class="btn-primary" data-act="resume">RESUME (P)</button>' +
         '<button class="btn-ghost" data-act="retry">RESTART (R)</button>' +
@@ -931,34 +1001,36 @@
 
     var deltaStr = ((sum.rivalDelta || 0) <= 0 ? '' : '+') + (sum.rivalDelta || 0).toFixed(1) + 's';
 
+    var totalBeacDefault = (Aurora.MANIFEST && Aurora.MANIFEST.counts && Aurora.MANIFEST.counts.beacons) || 32;
     var panel = document.createElement('div');
     panel.className = 'victory-dock';
     panel.innerHTML =
       '<div class="vic-head">' +
         '<div>' +
-          '<div class="eyebrow">ICE RUNWAY TOUCHDOWN · ' + (sum.runwayName || 'POLAR COMMAND OMEGA').toUpperCase() + '</div>' +
+          '<div class="eyebrow">ICE RUNWAY TOUCHDOWN · ' + (sum.runwayName || 'POLAR DAWN SANCTUARY').toUpperCase() + '</div>' +
           '<h2>RESCUE REPORT</h2>' +
           '<div class="vic-sub">' + (sum.sortieName || 'Campaign Complete') + '</div>' +
         '</div>' +
         '<div class="grade-seal">' + (sum.grade || 'S+') + '</div>' +
       '</div>' +
       '<div class="vic-kpis">' +
-        '<div class="kpi"><div class="kpi-l">BEACONS</div><div class="kpi-v">' + (sum.beaconsHit || 24) + '/' + (sum.totalBeacons || 24) + '</div></div>' +
-        '<div class="kpi"><div class="kpi-l">SURVIVORS</div><div class="kpi-v">' + (sum.survivorsRescued || 110) + ' SAFE</div></div>' +
-        '<div class="kpi"><div class="kpi-l">HOIST ABOARD</div><div class="kpi-v good">' + (sum.hoistedAboard || 0) + ' ABOARD</div></div>' +
+        '<div class="kpi"><div class="kpi-l">BEACONS</div><div class="kpi-v">' + (sum.beaconsHit || totalBeacDefault) + '/' + (sum.totalBeacons || totalBeacDefault) + '</div></div>' +
+        '<div class="kpi"><div class="kpi-l">SURVIVORS</div><div class="kpi-v">' + (sum.survivorsRescued || 156) + ' SAFE</div></div>' +
+        '<div class="kpi"><div class="kpi-l">MEDEVAC CABIN</div><div class="kpi-v good">' + (sum.hoistedAboard || 0) + ' ABD · ' + (sum.criticalStabilized || 0) + ' CRIT</div></div>' +
         '<div class="kpi"><div class="kpi-l">RIVAL SPLIT</div><div class="kpi-v ' + ((sum.rivalDelta || 0) <= 0 ? 'good' : 'warn') + '">' + deltaStr + '</div></div>' +
-        '<div class="kpi"><div class="kpi-l">TOUCHDOWN</div><div class="kpi-v">' + (sum.touchdownSink || 2.1).toFixed(1) + ' m/s</div></div>' +
+        '<div class="kpi"><div class="kpi-l">TOUCHDOWN</div><div class="kpi-v">' + (sum.touchdownSink || 1.8).toFixed(1) + ' m/s</div></div>' +
         '<div class="kpi"><div class="kpi-l">TOTAL SCORE</div><div class="kpi-v gold">' + (sum.score || 0).toLocaleString() + '</div></div>' +
       '</div>' +
       '<div class="stats-strip vic-ops-strip">' +
         '<span>TIME <b>' + Aurora.formatTime(sum.time || 0) + '</b></span>' +
-        '<span>SONAR LOCKS <b>' + (sum.sonarLocks || 0) + '</b></span>' +
-        '<span>FLARE DROPS <b>' + (sum.flareGuided || 0) + '</b></span>' +
-        '<span>SHIP REFUELS <b>' + (sum.shipRefuels || 0) + '</b></span>' +
+        '<span>SONAR <b>' + (sum.sonarLocks || 0) + '</b></span>' +
+        '<span>FLIR <b>' + (sum.thermalRescues || 0) + '</b></span>' +
+        '<span>CACHES <b>' + (sum.cachesDelivered || 0) + '</b></span>' +
+        '<span>REFUELS <b>' + (sum.shipRefuels || 0) + '</b></span>' +
       '</div>' +
       '<div class="sec-label">FEATS EARNED (' + featIds.length + ' THIS RUN · ' + this.feats.getUnlockedCount() + '/' + Aurora.FEATS.length + ' TOTAL)</div>' +
       '<div class="feat-grid">' + featsHtml + '</div>' +
-      '<div class="sec-label">INSTALLED HANGAR REFITS</div>' +
+      '<div class="sec-label">INSTALLED HANGAR REFITS (' + this.ownedRefits.length + '/' + Aurora.REFITS.length + ')</div>' +
       '<div class="mini-chips">' + refHtml + '</div>' +
       '<div class="modal-actions">' +
         '<button class="btn-primary" data-act="again">NEW CAMPAIGN</button>' +
